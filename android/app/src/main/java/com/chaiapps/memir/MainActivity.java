@@ -541,6 +541,12 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** is another of our apps installed on this phone? */
+        @JavascriptInterface
+        public boolean hasApp(String pkg) {
+            try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public void toast(String msg) { ui.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show()); }
 
@@ -579,7 +585,8 @@ public class MainActivity extends Activity {
             if (s == null) return "";
             try { s.out.close(); } catch (IOException e) { }
             try {
-                if ("share".equals(mode)) {
+                if (mode != null && mode.startsWith("share")) {
+                    final String pkg = mode.startsWith("share:") ? mode.substring(6) : null;
                     File dir = new File(getCacheDir(), "share");
                     if (!dir.exists()) dir.mkdirs();
                     File[] old = dir.listFiles(); if (old != null) for (File f : old) f.delete();
@@ -592,7 +599,14 @@ public class MainActivity extends Activity {
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     Intent ch = Intent.createChooser(i, null);
                     ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    ui.post(() -> { try { startActivity(ch); } catch (Exception e) { } });
+                    ui.post(() -> {
+                        // straight into one named app (קליפ חכם) when it is installed; otherwise the usual share window
+                        if (pkg != null) {
+                            try { Intent one = new Intent(i); one.setPackage(pkg); grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(one); return; }
+                            catch (Exception e) { }
+                        }
+                        try { startActivity(ch); } catch (Exception e) { }
+                    });
                     return s.name;
                 }
                 String saved = toDownloads(s);
