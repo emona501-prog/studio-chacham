@@ -727,7 +727,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.48.1 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.48.2 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2197,8 +2197,8 @@ async function ttsEleven(text,voice){
   let r=await go(TTSO.speed!==1);
   if(r.status===400||r.status===422){if(TTSO.speed!==1)r=await go(false)}
   if(!r.ok){let m="";try{const j=await r.json();m=(j.detail&&(j.detail.message||j.detail.status||j.detail))||""}catch(e){}m=typeof m==="string"?m:"";
-    const e=new Error(r.status===401?(/unusual|free tier/i.test(m)?"ElevenLabs חוסם את החשבון החינמי לשימוש דרך אפליקציות. אפשר להקריא בקול הטלפון, או לעבור לחבילה בתשלום אצלם.":/permission|missing_permissions/i.test(m)?"למפתח של ElevenLabs אין הרשאה ל-Text to Speech. צור מפתח חדש עם ההרשאה הזו.":"ElevenLabs דחה את המפתח, או שנגמרו הקרדיטים בחשבון."+(m?" ("+m.slice(0,90)+")":"")):r.status===429?"ElevenLabs: עומס. מחכה ומנסה שוב…":"ElevenLabs: שגיאה "+r.status+(m?" · "+m.slice(0,120):""));
-    e.fatal=r.status===401||/quota|credits/i.test(m);e.retry=r.status===429||r.status>=500;throw e}
+    const e=new Error(r.status===402&&/library voice|upgrade/i.test(m)?"בחשבון החינמי של ElevenLabs אי אפשר להשתמש בקול הזה. לחץ \"טען את הקולות מהחשבון שלך\" ובחר קול מהרשימה.":r.status===401?(/unusual|free tier/i.test(m)?"ElevenLabs חוסם את החשבון החינמי לשימוש דרך אפליקציות. אפשר להקריא בקול הטלפון, או לעבור לחבילה בתשלום אצלם.":/permission|missing_permissions/i.test(m)?"למפתח של ElevenLabs אין הרשאה ל-Text to Speech. צור מפתח חדש עם ההרשאה הזו.":"ElevenLabs דחה את המפתח, או שנגמרו הקרדיטים בחשבון."+(m?" ("+m.slice(0,90)+")":"")):r.status===429?"ElevenLabs: עומס. מחכה ומנסה שוב…":"ElevenLabs: שגיאה "+r.status+(m?" · "+m.slice(0,120):""));
+    e.fatal=r.status===401||r.status===402||/quota|credits|upgrade/i.test(m);e.retry=r.status===429||r.status>=500;throw e}
   return await r.arrayBuffer();
 }
 let TTS_DEC=null;
@@ -2387,7 +2387,7 @@ function ttsAsk(){
     q(".ttsPhInst").hidden=!(window.MemirApp&&MemirApp.ttsInstall);
     fillVoices();info()};
   const set=(k,v)=>{TTSO[k]=v;ttsSave();paint()};
-  q(".ttsEng").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;try{localStorage.setItem("audioconv.ttsEngSet","1")}catch(x){}set("eng",b.dataset.v);if(b.dataset.v==="phone")loadPhone()});
+  q(".ttsEng").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;try{localStorage.setItem("audioconv.ttsEngSet","1")}catch(x){}set("eng",b.dataset.v);if(b.dataset.v==="phone")loadPhone();if(b.dataset.v==="eleven"&&!TTS.evVoices)loadEv(true)});
   const loadPhone=()=>{if(!ttsHasPhone()||TTS.pv)return;ttsPhoneInit().then(()=>paint()).catch(e=>{q(".ttsPhNote").textContent=e.message})};
   q(".ttsPhInst").addEventListener("click",()=>{try{MemirApp.ttsInstall();TTS.pv=null;TTS.pinit=null;toast("אחרי ההתקנה חזור לכאן ובחר שוב \"הטלפון\"",5000)}catch(e){}});
   q(".ttsGen").addEventListener("click",e=>{const b=e.target.closest("button");if(b)set("genre",b.dataset.v)});
@@ -2402,7 +2402,7 @@ function ttsAsk(){
   q(".ttsDict").addEventListener("change",e=>{TTSO.dict=e.target.value;ttsSave();info()});
   q(".ttsDictR").addEventListener("click",()=>{TTSO.dict=TTS_DICT0;q(".ttsDict").value=TTS_DICT0;ttsSave();toast("המילון הרגיל הוחזר")});
   q(".ttsKg").addEventListener("change",e=>{try{localStorage.setItem("audioconv.gttsKey",e.target.value.trim())}catch(x){}});
-  q(".ttsKe").addEventListener("change",e=>karSetKey(e.target.value.trim()));
+  q(".ttsKe").addEventListener("change",e=>{karSetKey(e.target.value.trim());TTS.evVoices=null;if(TTSO.eng==="eleven")loadEv(true)});
   let tSave=0;txt.addEventListener("input",()=>{TTS_TEXT=txt.value;clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem("audioconv.ttsText",TTS_TEXT.length<1.5e6?TTS_TEXT:"")}catch(e){}info()},500)});
   q(".ttsClr").addEventListener("click",()=>{txt.value="";TTS_TEXT="";try{localStorage.removeItem("audioconv.ttsText")}catch(e){}info()});
   q(".ttsFile").addEventListener("click",()=>q(".ttsIn").click());
@@ -2415,12 +2415,18 @@ function ttsAsk(){
     q(".ttsMusNm").textContent=T("קורא את השיר…");
     try{TTS.music=await ttsLoadMusic(f);TTS.musicName=f.name;TTSO.mus=true;ttsSave()}catch(x){toast(T("לא הצלחתי לקרוא את השיר הזה. נסה קובץ MP3."),5000);if(!TTS.music)TTSO.mus=false}
     paint()});
-  q(".ttsVL").addEventListener("click",async()=>{const key=(q(".ttsKe").value||"").trim()||karGetKey();if(!key){d.querySelector(".ttsKeyD").open=true;return toast("הדבק קודם את המפתח של ElevenLabs")}
+  /* only the voices in the user's own account: a free account cannot use voices from the shared library */
+  const loadEv=async quiet=>{const key=(q(".ttsKe").value||"").trim()||karGetKey();if(!key){if(!quiet){d.querySelector(".ttsKeyD").open=true;toast("הדבק קודם את המפתח של ElevenLabs")}return}
     karSetKey(key);
     try{const r=await fetch("https://api.elevenlabs.io/v1/voices",{headers:{"xi-api-key":key}});if(!r.ok)throw new Error(r.status);const j=await r.json();
-      const vs=(j.voices||[]).filter(v=>!v.labels||!v.labels.gender||v.labels.gender==="male").map(v=>[v.voice_id,v.name+(v.labels&&v.labels.accent?" · "+v.labels.accent:"")]);
-      if(!vs.length)throw new Error("0");TTS.evVoices=vs;paint();toast(T("נטענו ")+vs.length+T(" קולות של גברים"))}
-    catch(x){toast("לא הצלחתי לטעון את הקולות. בדוק את המפתח.",4500)}});
+      const all=(j.voices||[]).filter(v=>!v.category||v.category!=="library");
+      const male=all.filter(v=>!v.labels||!v.labels.gender||v.labels.gender==="male"),use=male.length?male:all;
+      const vs=use.map(v=>[v.voice_id,v.name+(v.category&&v.category!=="premade"?" · שלך":"")+(v.labels&&v.labels.description?" · "+v.labels.description:"")]);
+      if(!vs.length)throw new Error("0");TTS.evVoices=vs;
+      if(!vs.some(x=>x[0]===TTSO.ve)){TTSO.ve=vs[0][0];ttsSave()}
+      paint();if(!quiet)toast(T("נטענו ")+vs.length+T(" קולות מהחשבון שלך"))}
+    catch(x){if(!quiet)toast(x.message==="401"?"המפתח לא מורשה לקרוא קולות. בהרשאות המפתח סמן \"קולות: לקרוא\".":"לא הצלחתי לטעון את הקולות. בדוק את המפתח.",5000)}};
+  q(".ttsVL").addEventListener("click",()=>loadEv(false));
   const start=sample=>{
     if(TTS.run)return toast("יש הקראה שרצה עכשיו");
     if(TTSO.eng==="phone"){if(!ttsHasPhone())return toast("קול הטלפון עובד רק באפליקציה לאנדרואיד. באתר בחר Google או ElevenLabs",5000)}
@@ -2438,7 +2444,7 @@ function ttsAsk(){
   q(".ttsResume").addEventListener("click",()=>{if(TTS.job&&!TTS.run)ttsWork(TTS.job)});
   q(".ttsDrop").addEventListener("click",()=>{TTS.job=null;ttsPaint()});
   {const mo=new MutationObserver(()=>{if(!d.contains(txt)){if(TTS.ui&&TTS.ui.d===d&&!TTS.ui.q(".ttsTxt"))TTS.ui=null;mo.disconnect()}});mo.observe(d.querySelector(".mdbody"),{childList:true})}
-  paint();ttsPaint();if(TTSO.eng==="phone")loadPhone();
+  paint();ttsPaint();if(TTSO.eng==="phone")loadPhone();if(TTSO.eng==="eleven"&&!TTS.evVoices)loadEv(true);
 }
 function ttsPaint(){
   const u=TTS.ui;if(!u||!u.q(".ttsTxt"))return;const q=u.q,job=TTS.run?TTS.cur:TTS.job;
