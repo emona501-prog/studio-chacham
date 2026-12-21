@@ -275,6 +275,14 @@ public class MainActivity extends Activity {
                 h.put("Content-Length", String.valueOf(f.length()));
                 return resp(mimeOf(f.getName()), new FileInputStream(f), h);
             }
+            if (p.startsWith("/__tts/out/")) {   // one piece read by the phone's own voice
+                byte[] ob = Tts.take(p.substring(11));
+                if (ob == null) return notFound();
+                Map<String, String> h = headers(true);
+                h.put("Content-Length", String.valueOf(ob.length));
+                h.put("Cache-Control", "no-store");
+                return resp("audio/wav", new ByteArrayInputStream(ob), h);
+            }
             if (p.startsWith("/__nn/out/")) {   // the result of one piece from the app's separation engine
                 byte[] ob = Nn.take(p.substring(10));
                 if (ob == null) return notFound();
@@ -531,6 +539,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void nnRun(String id, int df, int dt) { Nn.run(id, df, dt, MainActivity.this::js); }
+
+        @JavascriptInterface
+        public void ttsInit() { Tts.init(getApplicationContext(), MainActivity.this::js); }
+
+        @JavascriptInterface
+        public void ttsSynth(String id, String text, String voice, float rate) { Tts.synth(id, text, voice, rate, MainActivity.this::js); }
+
+        @JavascriptInterface
+        public int ttsMax() { return Tts.maxLen(); }
+
+        @JavascriptInterface
+        public void ttsInstall() {
+            ui.post(() -> {
+                try { Intent i = new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
+                catch (Exception e) { try { startActivity(new Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e2) { } }
+            });
+        }
 
         @JavascriptInterface
         public void keepAwake(boolean on) {

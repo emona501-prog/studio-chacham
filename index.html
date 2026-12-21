@@ -579,7 +579,9 @@ body.fpon .sheet .sheetin{padding-bottom:190px}
 .minidlg .ttsRow{border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin-bottom:8px;text-align:start;background:var(--bg)}
 .minidlg .ttsRn{font-weight:700;font-size:14px;margin-bottom:7px;word-break:break-word}
 .minidlg .ttsRb{display:flex;gap:6px}.minidlg .ttsRb .nb{flex:1;min-width:0;padding:8px 2px;font-size:13.5px;white-space:nowrap;height:auto}
-.minidlg .ttsEng button{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}.minidlg .ttsEng small{font-size:12px;font-weight:600;opacity:.85}
+.minidlg .ttsPh[hidden],.minidlg .ttsKeyD[hidden],.minidlg .ttsVoice[hidden],.minidlg .ttsPhInst[hidden]{display:none}.minidlg .ttsPhInst{margin-top:4px;padding:7px 10px;font-size:13.5px}
+.minidlg .ttsEng button{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}.minidlg .ttsEng3 button{flex:1;min-width:0;padding:8px 2px}.minidlg .ttsEng3 b{font-size:15px}.minidlg .ttsEng3 small{font-size:11.5px}
+.minidlg .ttsEng small{font-size:12px;font-weight:600;opacity:.85}
 .minidlg .ttsZip{margin-bottom:10px}
 .minidlg .mgLive{border-radius:16px;padding:10px;margin-bottom:12px;background:var(--bg);box-shadow:var(--sh-in)}
 .minidlg .mgPos{display:flex;align-items:center;gap:8px}.minidlg .mgPos .nb{flex:none;min-width:58px;height:40px;font-size:14px;font-weight:700}
@@ -725,7 +727,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.46.0 · 📖 חדש: טקסט לשמע – מכניסים טקסט ויוצא MP3 של הקראה, עם או בלי ליווי · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.47.0 · 📖 טקסט לשמע: אפשר להקריא גם בקול של הטלפון – חינם ובלי מפתח · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2075,12 +2077,14 @@ const TTS_DICT0=["ה'=השם","וה'=והשם","בה'=בהשם","לה'=להשם"
   "בעזה\"י=בעזרת השם יתברך","אי\"ה=אם ירצה השם","ית'=יתברך","ית\"ש=יתברך שמו","ז\"ל=זכרונו לברכה","זצ\"ל=זכר צדיק לברכה","זצוק\"ל=זכר צדיק וקדוש לברכה",
   "זי\"ע=זכותו יגן עלינו","ע\"ה=עליו השלום","שליט\"א=שיחיה לאורך ימים טובים אמן","רז\"ל=רבותינו זכרונם לברכה","חז\"ל=חכמינו זכרונם לברכה","ר'=רבי",
   "וכו'=וכולי","וגו'=וגומר","ע\"ש=עיין שם","עיי\"ש=עיין שם","ע\"כ=עד כאן","כנ\"ל=כנזכר לעיל","הנ\"ל=הנזכר לעיל","אא\"כ=אלא אם כן","ליקו\"מ=ליקוטי מוהרן","מוהר\"ן=מוהרן"].join("\n");
-let TTSO={eng:"google",vg:"he-IL-Chirp3-HD-Charon",ve:"JBFqnCBsd6RMkjVDRZzb",speed:1,nikG:true,nikE:false,genre:"rabbinic",split:"one",mus:false,mvol:25,refs:false,dict:TTS_DICT0,name:""};
+let TTSO={eng:"google",vg:"he-IL-Chirp3-HD-Charon",ve:"JBFqnCBsd6RMkjVDRZzb",vp:"",speed:1,nikG:true,nikE:false,nikP:true,genre:"rabbinic",split:"one",mus:false,mvol:25,refs:false,dict:TTS_DICT0,name:""};
 try{Object.assign(TTSO,JSON.parse(localStorage.getItem("audioconv.tts")||"{}"))}catch(e){}
+const ttsHasPhone=()=>!!(window.MemirApp&&MemirApp.ttsInit);
+if(!localStorage.getItem("audioconv.ttsEngSet")&&ttsHasPhone())TTSO.eng="phone";
 const ttsSave=()=>{try{localStorage.setItem("audioconv.tts",JSON.stringify(TTSO))}catch(e){}};
 let TTS_TEXT="";try{TTS_TEXT=localStorage.getItem("audioconv.ttsText")||""}catch(e){}
 const ttsKeyG=()=>{try{return localStorage.getItem("audioconv.gttsKey")||""}catch(e){return ""}};
-const TTS={job:null,cur:null,again:0,run:false,stop:false,music:null,musicName:"",ui:null,results:[],audio:null,evVoices:null};
+const TTS={pv:null,pinit:null,pend:{},job:null,cur:null,again:0,run:false,stop:false,music:null,musicName:"",ui:null,results:[],audio:null,evVoices:null};
 
 /* ---- the text: cleaning, dictionary, chapters, pieces ---- */
 const ttsHeb="\u05D0-\u05EA";
@@ -2126,8 +2130,9 @@ function ttsPieces(text,max){
     if(cur&&cur.length+s.length+1>max){out.push(cur);cur=""}cur=cur?cur+"\n"+s:s}
   if(cur)out.push(cur);return out;
 }
-const ttsMax=()=>TTSO.eng==="eleven"?2400:(ttsNik()?900:1600);
-const ttsNik=()=>TTSO.eng==="eleven"?!!TTSO.nikE:!!TTSO.nikG;
+const ttsMax=()=>TTSO.eng==="eleven"?2400:TTSO.eng==="phone"?1400:(ttsNik()?900:1600);
+const ttsNikK=()=>TTSO.eng==="eleven"?"nikE":TTSO.eng==="phone"?"nikP":"nikG";
+const ttsNik=()=>!!TTSO[ttsNikK()];
 const ttsBytes=s=>new TextEncoder().encode(s).length;
 
 /* ---- Dicta vowels (same servers as in "שיר חכם") ---- */
@@ -2164,6 +2169,27 @@ async function ttsGoogle(text,voice){
   const j=await r.json();if(!j.audioContent)throw new Error("Google החזיר תשובה ריקה");
   const s=atob(j.audioContent),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b.buffer;
 }
+/* the phone's own voice (only in the Android app): free, no key */
+function ttsPhoneInit(){
+  if(TTS.pinit)return TTS.pinit;
+  TTS.pinit=new Promise((ok,no)=>{
+    const to=setTimeout(()=>{TTS.pinit=null;no(Object.assign(new Error("מנוע הדיבור של הטלפון לא עונה"),{fatal:true}))},20000);
+    window.__ttsN=(k,v)=>{clearTimeout(to);if(k==="ready"){try{TTS.pv=JSON.parse(v)}catch(e){TTS.pv=[]}ok(TTS.pv)}
+      else{TTS.pinit=null;no(Object.assign(new Error(v==="nolang"?"בטלפון לא מותקן קול בעברית. לחץ \"התקן קולות בעברית\", הורד את העברית, ונסה שוב.":"לא נמצא מנוע דיבור בטלפון. התקן את \"שירותי הדיבור של Google\" מחנות Play."),{fatal:true,nolang:v==="nolang"}))}};
+    window.__ttsDone=(id,err)=>{const p=TTS.pend[id];if(!p)return;delete TTS.pend[id];clearTimeout(p.to);if(err)p.no(Object.assign(new Error("קול הטלפון לא הצליח להקריא קטע ("+err+")"),{retry:true}));else p.ok()};
+    try{MemirApp.ttsInit()}catch(e){clearTimeout(to);TTS.pinit=null;no(Object.assign(new Error("צריך לעדכן את האפליקציה כדי להשתמש בקול הטלפון"),{fatal:true}))}});
+  return TTS.pinit;
+}
+async function ttsPhone(text,voice){
+  if(!ttsHasPhone())throw Object.assign(new Error("קול הטלפון עובד רק באפליקציה לאנדרואיד של סטודיו חכם"),{fatal:true});
+  await ttsPhoneInit();
+  const id="t"+Date.now()+Math.random().toString(36).slice(2,7);
+  await new Promise((ok,no)=>{TTS.pend[id]={ok,no,to:setTimeout(()=>{delete TTS.pend[id];no(new Error("קול הטלפון לא סיים בזמן"))},180000)};
+    try{MemirApp.ttsSynth(id,text,voice||"",+TTSO.speed||1)}catch(e){clearTimeout(TTS.pend[id].to);delete TTS.pend[id];no(Object.assign(new Error("צריך לעדכן את האפליקציה כדי להשתמש בקול הטלפון"),{fatal:true}))}});
+  const r=await fetch("/__tts/out/"+id,{cache:"no-store"});if(!r.ok)throw new Error("קובץ הקול של הטלפון לא נמצא");
+  return await r.arrayBuffer();
+}
+const ttsPhoneLabel=(v,i)=>"קול "+(i+1)+(v.q>=400?" · איכות גבוהה":"")+(v.net?" · צריך אינטרנט":" · בלי אינטרנט");
 async function ttsEleven(text,voice){
   const key=karGetKey();if(!key)throw Object.assign(new Error("חסר מפתח של ElevenLabs. הדבק אותו למטה, בחלק \"מפתח\"."),{fatal:true});
   const go=vs=>fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voice)+"?output_format=mp3_44100_128",{method:"POST",
@@ -2223,7 +2249,7 @@ function ttsPlan(text,sample){
   if(sample){const p=ttsPieces(chs[0].text,ttsMax());let t="";for(const x of p){if(t&&(t+x).length>420)break;t=t?t+"\n"+x:x}
     if(t.length>480)t=ttsSplitLong(t,420)[0];chs=[{title:"",text:t}]}
   const base=cleanName(TTSO.name||"הקראה");
-  return {sample:!!sample,base,eng:TTSO.eng,voice:TTSO.eng==="eleven"?TTSO.ve:TTSO.vg,nik:ttsNik(),chs:chs.map((c,i)=>({title:c.title,pieces:ttsPieces(c.text,ttsMax()),i})),
+  return {sample:!!sample,base,eng:TTSO.eng,voice:TTSO.eng==="eleven"?TTSO.ve:TTSO.eng==="phone"?TTSO.vp:TTSO.vg,nik:ttsNik(),chs:chs.map((c,i)=>({title:c.title,pieces:ttsPieces(c.text,ttsMax()),i})),
     ci:0,pi:0,w:null,out:[],done:0,total:0,nikFail:0,chars:0};
 }
 async function ttsWork(job){
@@ -2244,7 +2270,7 @@ async function ttsWork(job){
         if(job.nik){try{t=await ttsDicta(t)}catch(e){job.nikFail++}}
         if(job.eng==="google"&&ttsBytes(t)>4900){const h=ttsSplitLong(t,Math.floor(t.length/2)+20);ch.pieces.splice(job.pi,1,...h.map(x=>x.replace(/[\u05B0-\u05BC\u05C1\u05C2\u05C7]/g,"")));job.total+=h.length-1;job.pi--;continue}
         let buf=null,tries=0;
-        while(!buf){try{buf=job.eng==="eleven"?await ttsEleven(t,job.voice):await ttsGoogle(t,job.voice)}
+        while(!buf){try{buf=job.eng==="eleven"?await ttsEleven(t,job.voice):job.eng==="phone"?await ttsPhone(t,job.voice):await ttsGoogle(t,job.voice)}
           catch(e){if(e.fatal||TTS.stop||++tries>4)throw e;job.msg=(e.message||"שגיאת רשת")+" · "+T("ניסיון")+" "+(tries+1);ttsPaint();
             await new Promise(r=>setTimeout(r,Math.min(30000,2500*Math.pow(2,tries-1))))}}
         job.msg="";job.chars+=t.length;
@@ -2292,8 +2318,8 @@ function ttsAsk(){
     '<input type="file" class="ttsIn" accept=".txt,.docx,.htm,.html,.md,text/plain" hidden>'+
     '<textarea class="txt ttsTxt" rows="7" placeholder="הדבק כאן את הטקסט…"></textarea><div class="ttsInfo noi18n" role="status"></div>'+
     '<label class="ttsName"><span>שם הקובץ</span><input class="txt ttsNm" autocomplete="off" placeholder="הקראה"></label>'+
-    '<div class="ttsSec"><b>קול המקריא</b><div class="seg ttsEng"><button type="button" data-v="google"><b class="noi18n">Google</b><small>מומלץ לספרים</small></button><button type="button" data-v="eleven"><b class="noi18n">ElevenLabs</b><small>הכי טבעי, יקר</small></button></div>'+
-      '<select class="txt ttsVoice" aria-label="קול"></select><button type="button" class="nb ttsVL" hidden>טען את הקולות מהחשבון שלך</button>'+
+    '<div class="ttsSec"><b>קול המקריא</b><div class="seg ttsEng ttsEng3"><button type="button" data-v="phone"><b>הטלפון</b><small>חינם, בלי מפתח</small></button><button type="button" data-v="google"><b class="noi18n">Google</b><small>טבעי, מומלץ</small></button><button type="button" data-v="eleven"><b class="noi18n">ElevenLabs</b><small>הכי טבעי, יקר</small></button></div>'+
+      '<select class="txt ttsVoice" aria-label="קול"></select><button type="button" class="nb ttsVL" hidden>טען את הקולות מהחשבון שלך</button><div class="ttsPh" hidden><p class="ttsSmall ttsPhNote"></p><button type="button" class="nb ttsPhInst">⬇️ התקן קולות בעברית</button></div>'+
       '<label class="mgVolRow"><span>⏩ מהירות</span><input type="range" class="ttsSpd" min="0.8" max="1.25" step="0.05"><b class="mgVolV ttsSpdV noi18n"></b></label></div>'+
     '<div class="ttsSec"><b>הגייה</b><label class="ttsChk"><input type="checkbox" class="ttsNik"> <span>ניקוד אוטומטי לפני ההקראה (דיקטה)</span></label>'+
       '<div class="seg ttsGen"><button type="button" data-v="rabbinic">טקסט תורני</button><button type="button" data-v="modern">עברית רגילה</button></div>'+
@@ -2317,7 +2343,8 @@ function ttsAsk(){
   TTS.ui={d,q};
   txt.value=TTS_TEXT;q(".ttsNm").value=TTSO.name||"";q(".ttsDict").value=TTSO.dict;q(".ttsKg").value=ttsKeyG();q(".ttsKe").value=karGetKey();
   q(".ttsRefs").checked=!!TTSO.refs;
-  const fillVoices=()=>{const v=q(".ttsVoice"),list=TTSO.eng==="eleven"?(TTS.evVoices||TTS_VOICES.eleven):TTS_VOICES.google,cur=TTSO.eng==="eleven"?TTSO.ve:TTSO.vg;
+  const phList=()=>[["","הקול הרגיל של הטלפון"],...(TTS.pv||[]).map((v,i)=>[v.n,ttsPhoneLabel(v,i)])];
+  const fillVoices=()=>{const v=q(".ttsVoice"),list=TTSO.eng==="eleven"?(TTS.evVoices||TTS_VOICES.eleven):TTSO.eng==="phone"?phList():TTS_VOICES.google,cur=TTSO.eng==="eleven"?TTSO.ve:TTSO.eng==="phone"?TTSO.vp:TTSO.vg;
     v.innerHTML="";list.forEach(([id,lb])=>{const o=document.createElement("option");o.value=id;o.textContent=lb;v.appendChild(o)});
     if(!list.some(x=>x[0]===cur)){const o=document.createElement("option");o.value=cur;o.textContent=cur;v.appendChild(o)}v.value=cur};
   const info=()=>{const t=txt.value,n=t.replace(/\s+/g," ").trim().length;
@@ -2334,16 +2361,22 @@ function ttsAsk(){
     q(".ttsMusPick").textContent=TTS.music?T("🎵 החלף שיר"):T("🎵 בחר שיר לליווי");
     q(".ttsMv").value=TTSO.mvol;q(".ttsMvV").textContent=TTSO.mvol+"%";
     q(".ttsSpd").value=TTSO.speed;q(".ttsSpdV").textContent="×"+(+TTSO.speed).toFixed(2);
-    q(".ttsVL").hidden=TTSO.eng!=="eleven";q(".ttsKeyG").hidden=TTSO.eng!=="google";q(".ttsKeyE").hidden=TTSO.eng!=="eleven";
+    q(".ttsVL").hidden=TTSO.eng!=="eleven";q(".ttsKeyG").hidden=TTSO.eng!=="google";q(".ttsKeyE").hidden=TTSO.eng!=="eleven";q(".ttsKeyD").hidden=TTSO.eng==="phone";
+    q(".ttsPh").hidden=TTSO.eng!=="phone";q(".ttsVoice").hidden=TTSO.eng==="phone"&&!ttsHasPhone();
+    q(".ttsPhNote").textContent=!ttsHasPhone()?T("קול הטלפון עובד רק באפליקציה לאנדרואיד של סטודיו חכם. באתר בחר Google או ElevenLabs."):
+      T("הקול שמותקן בטלפון: חינם, בלי מפתח, ואפשר גם בלי אינטרנט. הוא פחות טבעי מ-Google. אם אין ברשימה קול גברי, אפשר להתקין עוד קולות בעברית.");
+    q(".ttsPhInst").hidden=!(window.MemirApp&&MemirApp.ttsInstall);
     fillVoices();info()};
   const set=(k,v)=>{TTSO[k]=v;ttsSave();paint()};
-  q(".ttsEng").addEventListener("click",e=>{const b=e.target.closest("button");if(b)set("eng",b.dataset.v)});
+  q(".ttsEng").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;try{localStorage.setItem("audioconv.ttsEngSet","1")}catch(x){}set("eng",b.dataset.v);if(b.dataset.v==="phone")loadPhone()});
+  const loadPhone=()=>{if(!ttsHasPhone()||TTS.pv)return;ttsPhoneInit().then(()=>paint()).catch(e=>{q(".ttsPhNote").textContent=e.message})};
+  q(".ttsPhInst").addEventListener("click",()=>{try{MemirApp.ttsInstall();TTS.pv=null;TTS.pinit=null;toast("אחרי ההתקנה חזור לכאן ובחר שוב \"הטלפון\"",5000)}catch(e){}});
   q(".ttsGen").addEventListener("click",e=>{const b=e.target.closest("button");if(b)set("genre",b.dataset.v)});
   q(".ttsSplit").addEventListener("click",e=>{const b=e.target.closest("button");if(b)set("split",b.dataset.v)});
   q(".ttsMus").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;set("mus",b.dataset.v==="1");if(TTSO.mus&&!TTS.music)q(".ttsMusIn").click()});
-  q(".ttsNik").addEventListener("change",e=>set(TTSO.eng==="eleven"?"nikE":"nikG",e.target.checked));
+  q(".ttsNik").addEventListener("change",e=>set(ttsNikK(),e.target.checked));
   q(".ttsRefs").addEventListener("change",e=>set("refs",e.target.checked));
-  q(".ttsVoice").addEventListener("change",e=>set(TTSO.eng==="eleven"?"ve":"vg",e.target.value));
+  q(".ttsVoice").addEventListener("change",e=>set(TTSO.eng==="eleven"?"ve":TTSO.eng==="phone"?"vp":"vg",e.target.value));
   q(".ttsSpd").addEventListener("input",e=>{TTSO.speed=+e.target.value;q(".ttsSpdV").textContent="×"+TTSO.speed.toFixed(2);ttsSave();info()});
   q(".ttsMv").addEventListener("input",e=>{TTSO.mvol=+e.target.value;q(".ttsMvV").textContent=TTSO.mvol+"%";ttsSave()});
   q(".ttsNm").addEventListener("input",e=>{TTSO.name=e.target.value.trim();ttsSave()});
@@ -2371,9 +2404,10 @@ function ttsAsk(){
     catch(x){toast("לא הצלחתי לטעון את הקולות. בדוק את המפתח.",4500)}});
   const start=sample=>{
     if(TTS.run)return toast("יש הקראה שרצה עכשיו");
-    if(TTSO.eng==="google"){const k=(q(".ttsKg").value||"").trim();if(k)try{localStorage.setItem("audioconv.gttsKey",k)}catch(x){}}
+    if(TTSO.eng==="phone"){if(!ttsHasPhone())return toast("קול הטלפון עובד רק באפליקציה לאנדרואיד. באתר בחר Google או ElevenLabs",5000)}
+    else if(TTSO.eng==="google"){const k=(q(".ttsKg").value||"").trim();if(k)try{localStorage.setItem("audioconv.gttsKey",k)}catch(x){}}
     else{const k=(q(".ttsKe").value||"").trim();if(k)karSetKey(k)}
-    if(!(TTSO.eng==="google"?ttsKeyG():karGetKey())){d.querySelector(".ttsKeyD").open=true;q(TTSO.eng==="google"?".ttsKg":".ttsKe").focus();return toast("צריך מפתח כדי להקריא. הדבק אותו כאן")}
+    if(TTSO.eng!=="phone"&&!(TTSO.eng==="google"?ttsKeyG():karGetKey())){d.querySelector(".ttsKeyD").open=true;q(TTSO.eng==="google"?".ttsKg":".ttsKe").focus();return toast("צריך מפתח כדי להקריא. הדבק אותו כאן")}
     if(TTSO.mus&&!TTS.music){q(".ttsMusIn").click();return toast("בחר שיר לליווי, או בחר \"בלי ליווי\"")}
     if(!sample&&TTS.job&&!TTS.job.finished&&TTS.job.done>0&&Date.now()-TTS.again>5000){TTS.again=Date.now();return toast(T("יש הקראה שנעצרה באמצע. לחץ \"המשך\" כדי להמשיך, או לחץ שוב כאן כדי להתחיל מחדש"),5000)}
     const job=ttsPlan(txt.value,sample);if(!job||!job.chs.length||!job.chs[0].pieces.length)return toast("אין טקסט להקראה");
@@ -2385,7 +2419,7 @@ function ttsAsk(){
   q(".ttsResume").addEventListener("click",()=>{if(TTS.job&&!TTS.run)ttsWork(TTS.job)});
   q(".ttsDrop").addEventListener("click",()=>{TTS.job=null;ttsPaint()});
   {const mo=new MutationObserver(()=>{if(!d.contains(txt)){if(TTS.ui&&TTS.ui.d===d&&!TTS.ui.q(".ttsTxt"))TTS.ui=null;mo.disconnect()}});mo.observe(d.querySelector(".mdbody"),{childList:true})}
-  paint();ttsPaint();
+  paint();ttsPaint();if(TTSO.eng==="phone")loadPhone();
 }
 function ttsPaint(){
   const u=TTS.ui;if(!u||!u.q(".ttsTxt"))return;const q=u.q,job=TTS.run?TTS.cur:TTS.job;

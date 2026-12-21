@@ -15,6 +15,10 @@
     <!-- כדי לדעת אם אפליקציית "קליפ חכם" מותקנת, ולהעביר אליה שיר ישירות -->
     <queries>
         <package android:name="com.chaiapps.klip" />
+        <!-- מנוע הדיבור של הטלפון, בשביל "טקסט לשמע" בקול הטלפון -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
