@@ -727,7 +727,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.47.0 · 📖 טקסט לשמע: אפשר להקריא גם בקול של הטלפון – חינם ובלי מפתח · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.48.0 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2297,8 +2297,27 @@ function ttsPlay(blob){
 }
 
 /* ---- the window ---- */
+/* text out of a PDF (pdf.js). Some Hebrew PDFs keep each line backwards; that is noticed by the final letters
+   (ם ן ץ ף ך) standing at the start of words, and those lines are turned around. A scanned PDF has no text at all. */
+async function ttsReadPdf(f){
+  if(typeof pdfjsLib==="undefined")await loadScript("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,pages=[];
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),c=await pg.getTextContent();
+    let t="";for(const it of c.items){if(it.str)t+=it.str;if(it.hasEOL)t+="\n";else if(it.str&&!/\s$/.test(it.str))t+=" "}
+    pages.push(t.replace(/ +\n/g,"\n").replace(/[ \t]+/g," "))}
+  let text=pages.join("\n\n");
+  const w=text.match(/[\u05D0-\u05EA]{2,}/g)||[];let st=0,en=0;for(const x of w){if(/^[ךםןףץ]/.test(x))st++;if(/[ךםןףץ]$/.test(x))en++}
+  if(st>en*1.5&&st>5){const rev=l=>[...l].reverse().join("").replace(/[()[\]{}<>]/g,c=>({"(":")",")":"(","[":"]","]":"[","{":"}","}":"{","<":">",">":"<"})[c]).replace(/\d+(?:[.,]\d+)*/g,d=>[...d].reverse().join(""));
+    text=text.split("\n").map(rev).join("\n")}
+  if(!/[\u05D0-\u05EAA-Za-z]/.test(text))throw Object.assign(new Error("scan"),{scan:true});
+  /* lines of one paragraph that the PDF broke in the middle are joined back, so the reading flows */
+  text=text.split(/\n{2,}/).map(p=>p.split("\n").reduce((a,l)=>{l=l.trim();if(!l)return a;if(!a)return l;const last=a.slice(a.lastIndexOf("\n")+1);return /[.!?:;]$/.test(a)||l.length<3||TTS_HEAD.test(last)||TTS_HEAD.test(l)?a+"\n"+l:a+" "+l},"")).join("\n\n");
+  return text;
+}
 async function ttsReadFile(f){
   const nm=f.name.replace(/\.[^.]+$/,"");
+  if(/\.pdf$/i.test(f.name)||f.type==="application/pdf")return {name:nm,text:await ttsReadPdf(f)};
   if(/\.docx$/i.test(f.name)){
     if(typeof JSZip==="undefined")await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
     const z=await JSZip.loadAsync(f),x=await z.file("word/document.xml").async("string");
@@ -2315,7 +2334,7 @@ function ttsAsk(){
   const d=miniDlg('<h3 class="mdt">טקסט לשמע</h3>'+
     '<p class="mdp ttsLead">מדביקים טקסט או בוחרים קובץ, ויוצא קובץ MP3 של הקראה. אפשר גם להוסיף מוזיקת ליווי.</p>'+
     '<div class="ttsTop"><button type="button" class="btn ghost ttsFile">📂 בחר קובץ טקסט</button><button type="button" class="btn ghost ttsClr">ניקוי</button></div>'+
-    '<input type="file" class="ttsIn" accept=".txt,.docx,.htm,.html,.md,text/plain" hidden>'+
+    '<input type="file" class="ttsIn" accept=".txt,.docx,.pdf,.htm,.html,.md,text/plain,application/pdf" hidden>'+
     '<textarea class="txt ttsTxt" rows="7" placeholder="הדבק כאן את הטקסט…"></textarea><div class="ttsInfo noi18n" role="status"></div>'+
     '<label class="ttsName"><span>שם הקובץ</span><input class="txt ttsNm" autocomplete="off" placeholder="הקראה"></label>'+
     '<div class="ttsSec"><b>קול המקריא</b><div class="seg ttsEng ttsEng3"><button type="button" data-v="phone"><b>הטלפון</b><small>חינם, בלי מפתח</small></button><button type="button" data-v="google"><b class="noi18n">Google</b><small>טבעי, מומלץ</small></button><button type="button" data-v="eleven"><b class="noi18n">ElevenLabs</b><small>הכי טבעי, יקר</small></button></div>'+
@@ -2390,7 +2409,7 @@ function ttsAsk(){
   q(".ttsIn").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     try{const r=await ttsReadFile(f);txt.value=r.text.trim();TTS_TEXT=txt.value;try{localStorage.setItem("audioconv.ttsText",TTS_TEXT.length<1.5e6?TTS_TEXT:"")}catch(x){}
       if(!q(".ttsNm").value.trim()){q(".ttsNm").value=r.name;TTSO.name=r.name;ttsSave()}info()}
-    catch(x){toast(T("לא הצלחתי לקרוא את הקובץ. אפשר קובץ txt או docx, או להדביק את הטקסט."),5000)}});
+    catch(x){toast(x&&x.scan?T("ה-PDF הזה סרוק כתמונה ואין בו טקסט, ולכן אי אפשר להקריא אותו. נסה קובץ אחר, או הדבק את הטקסט."):T("לא הצלחתי לקרוא את הקובץ. אפשר קובץ PDF, Word או txt, או להדביק את הטקסט."),6000)}});
   q(".ttsMusPick").addEventListener("click",()=>q(".ttsMusIn").click());
   q(".ttsMusIn").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f){if(!TTS.music)set("mus",false);return}
     q(".ttsMusNm").textContent=T("קורא את השיר…");
