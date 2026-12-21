@@ -461,7 +461,7 @@ body.fpon:has(.sheet:not([hidden])) .floatp{bottom:calc(10px + env(safe-area-ins
 body.fpon .sheet .sheetin{padding-bottom:190px}
 .empty{color:var(--muted);text-align:center;padding:24px 8px}
 .note{font-size:14px;color:var(--muted);margin-top:20px}
-.toast{z-index:60;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));
+.toast{z-index:95;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));
   background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;max-width:90%;
   opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
@@ -727,7 +727,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.48.0 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.48.1 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -1728,7 +1728,7 @@ let dlPromise=Promise.resolve(null);
 const hosted=!!(window.claude&&typeof window.claude.use==="function");
 if(hosted){dlPromise=window.claude.use("downloads").catch(()=>null)}
 
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),2600)}
+function toast(msg,ms){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),Math.max(2600,+ms||0))}
 function cleanName(n){return (n||"").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"").trim()||"שמע"}
 
 async function zipOf(entries){
@@ -2197,7 +2197,7 @@ async function ttsEleven(text,voice){
   let r=await go(TTSO.speed!==1);
   if(r.status===400||r.status===422){if(TTSO.speed!==1)r=await go(false)}
   if(!r.ok){let m="";try{const j=await r.json();m=(j.detail&&(j.detail.message||j.detail.status||j.detail))||""}catch(e){}m=typeof m==="string"?m:"";
-    const e=new Error(r.status===401?"ElevenLabs דחה את המפתח, או שנגמרו הקרדיטים בחשבון.":r.status===429?"ElevenLabs: עומס. מחכה ומנסה שוב…":"ElevenLabs: שגיאה "+r.status+(m?" · "+m.slice(0,120):""));
+    const e=new Error(r.status===401?(/unusual|free tier/i.test(m)?"ElevenLabs חוסם את החשבון החינמי לשימוש דרך אפליקציות. אפשר להקריא בקול הטלפון, או לעבור לחבילה בתשלום אצלם.":/permission|missing_permissions/i.test(m)?"למפתח של ElevenLabs אין הרשאה ל-Text to Speech. צור מפתח חדש עם ההרשאה הזו.":"ElevenLabs דחה את המפתח, או שנגמרו הקרדיטים בחשבון."+(m?" ("+m.slice(0,90)+")":"")):r.status===429?"ElevenLabs: עומס. מחכה ומנסה שוב…":"ElevenLabs: שגיאה "+r.status+(m?" · "+m.slice(0,120):""));
     e.fatal=r.status===401||/quota|credits/i.test(m);e.retry=r.status===429||r.status>=500;throw e}
   return await r.arrayBuffer();
 }
@@ -2254,7 +2254,7 @@ function ttsPlan(text,sample){
 }
 async function ttsWork(job){
   if(TTS.run)return;
-  TTS.run=true;TTS.stop=false;TTS.cur=job;if(!job.sample)TTS.job=job;job.err="";job.msg="";
+  TTS.run=true;TTS.stop=false;TTS.cur=job;TTS.sErr="";if(job.sample)TTS.sRes=null;if(!job.sample)TTS.job=job;job.err="";job.msg="";
   job.total=job.chs.reduce((t,c)=>t+c.pieces.length,0);
   let lock=null;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
   ttsPaint();
@@ -2283,12 +2283,12 @@ async function ttsWork(job){
       if(!job.sample){TTS.results.push(r);ttsPaint()}
     }
     job.finished=true;
-    if(job.sample){const r=job.out[0];ttsPlay(r.blob)}
+    if(job.sample){const r=job.out[0];TTS.sRes=r;ttsPlay(r.blob)}
     else toast(job.out.length>1?T("מוכן: ")+job.out.length+T(" קבצי שמע. אפשר להוריד אותם בחלון \"טקסט לשמע\""):T("קובץ השמע מוכן · ")+fmtT(job.out[0].sec),5000);
     if(job.nikFail)toast(T("דיקטה לא ענתה בחלק מהקטעים, והם הוקראו בלי ניקוד"),5000);
   }catch(e){
     job.err=e.stopped?T("נעצר. אפשר להמשיך מאיפה שעצרת."):(e.message||T("משהו השתבש"));job.fatalErr=!!e.fatal;
-    if(job.sample&&!e.stopped)toast(job.err,6000);
+    if(job.sample&&!e.stopped){TTS.sErr=job.err;toast(job.err,6000)}
   }finally{TTS.run=false;try{lock&&lock.release()}catch(e){}ttsPaint()}
 }
 function ttsPlay(blob){
@@ -2452,6 +2452,12 @@ function ttsPaint(){
     q(".ttsProg").className="mdp ttsProg noi18n"+(job.err&&!/נעצר/.test(job.err)?" err":"");
     q(".ttsStop").hidden=!busyNow;q(".ttsStop").disabled=TTS.stop;q(".ttsResume").hidden=busyNow||job.finished;q(".ttsDrop").hidden=busyNow||job.finished}
   const res=q(".ttsRes");res.innerHTML="";
+  if(TTS.sErr&&!busyNow){const e=document.createElement("p");e.className="mdp ttsProg err ttsSErr noi18n";e.textContent="⚠️ "+TTS.sErr;res.appendChild(e)}
+  if(TTS.sRes&&!busyNow){const r=TTS.sRes,row=document.createElement("div");row.className="ttsRow ttsSRow";
+    row.innerHTML='<div class="ttsRn">הדוגמה מוכנה</div><div class="ttsRb"><button type="button" class="nb" data-x="sp">▶️ השמע את הדוגמה</button></div>';
+    row.querySelector("button").addEventListener("click",e=>{const a=TTS.audio,b=e.currentTarget;if(a&&!a.paused&&a._r===r){a.pause();b.textContent="▶️ השמע את הדוגמה";return}
+      ttsPlay(r.blob);TTS.audio._r=r;b.textContent="⏸ עצור";TTS.audio.onended=()=>{b.textContent="▶️ השמע את הדוגמה"}});
+    res.appendChild(row)}
   const R=TTS.results;if(!R.length)return;
   const h=document.createElement("div");h.className="ttsResH";h.textContent=R.length>1?T("הקבצים שמוכנים (")+R.length+")":T("הקובץ מוכן");res.appendChild(h);
   R.forEach(r=>{const row=document.createElement("div");row.className="ttsRow";
