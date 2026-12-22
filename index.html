@@ -572,6 +572,9 @@ body.fpon .sheet .sheetin{padding-bottom:190px}
 .minidlg .ttsVL,.minidlg .ttsDictR{margin-top:8px;padding:7px 10px;font-size:13.5px}
 .minidlg .ttsMusPick{width:100%;margin-top:8px}
 .minidlg .ttsKeyD summary{margin-bottom:0}.minidlg .ttsKeyD[open] summary{margin-bottom:8px}
+.minidlg .ttsLiveGo{width:100%;margin:12px 0 0;padding:14px 8px;font-size:17px}.minidlg .ttsLiveGo[hidden],.minidlg .ttsLiveBox[hidden]{display:none}
+.minidlg .ttsLiveBox{border:1px solid var(--line);border-radius:16px;padding:10px;margin-top:12px;background:var(--bg)}.minidlg .ttsLiveP{font-size:15px;font-weight:700;margin:0 0 8px}.minidlg .ttsLiveP.err{color:var(--err)}
+.minidlg .ttsAutoL{margin-top:10px;font-size:13.5px}
 .minidlg .ttsGoRow{display:flex;gap:8px;margin:12px 0 4px}.minidlg .ttsGoRow .btn{flex:1;padding:12px 6px}.minidlg .ttsGoRow .ttsSample{flex:0 0 38%;white-space:nowrap;font-size:15px}
 .minidlg .ttsRun[hidden]{display:none}.minidlg .ttsProg{font-size:14px;margin-top:8px}.minidlg .ttsProg.err{color:var(--err);font-weight:700}
 .minidlg .ttsRunBtns{display:flex;gap:8px}.minidlg .ttsRunBtns .btn{flex:1}.minidlg .ttsRunBtns [hidden]{display:none}
@@ -727,7 +730,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.49.0 · 📖 טקסט לשמע: משתפים הודעה מוואטסאפ או קובץ, והוא נכנס ישר להקראה · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.50.0 · 🔊 טקסט לשמע: "הקרא לי עכשיו" – מקריא מיד בלי ליצור קובץ, גם הודעות ששיתפת מוואטסאפ · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2297,6 +2300,42 @@ function ttsPlay(blob){
 }
 
 /* ---- the window ---- */
+/* ---- "הקרא לי": reads aloud right away, no file. Pieces are fetched a little ahead and played one after another;
+   the first piece is short so the voice starts quickly. Pause / go on / stop. ---- */
+TTS.live=null;
+async function ttsLiveStart(text){
+  if(TTS.live)ttsLiveStop();
+  const clean=ttsClean(text);if(!clean)return toast("אין טקסט להקראה");
+  let pieces=ttsPieces(clean.replace(TTS_SEP_G,"\n"),ttsMax());
+  if(pieces[0]&&pieces[0].length>260){const h=ttsSplitLong(pieces[0],240);pieces.splice(0,1,h[0],h.slice(1).join(" "))}
+  pieces=pieces.filter(x=>x&&x.trim());
+  const L=TTS.live={pieces,i:0,played:0,stop:false,paused:false,err:"",eng:TTSO.eng,voice:TTSO.eng==="eleven"?TTSO.ve:TTSO.eng==="phone"?TTSO.vp:TTSO.vg,nik:ttsNik(),srcs:[]};
+  try{L.lock=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    L.ctx=new (window.AudioContext||window.webkitAudioContext)();await L.ctx.resume().catch(()=>{});
+    L.t=L.ctx.currentTime+0.15;ttsPaint();
+    for(;L.i<pieces.length;L.i++){
+      while(!L.stop&&L.t-L.ctx.currentTime>25)await new Promise(r=>setTimeout(r,400));   // stay only a little ahead
+      if(L.stop)break;
+      let t=pieces[L.i];if(L.nik){try{t=await ttsDicta(t)}catch(e){}}
+      if(L.eng==="google"&&ttsBytes(t)>4900)t=pieces[L.i];
+      let buf=null,tries=0;
+      while(!buf&&!L.stop){try{buf=L.eng==="eleven"?await ttsEleven(t,L.voice):L.eng==="phone"?await ttsPhone(t,L.voice):await ttsGoogle(t,L.voice)}
+        catch(e){if(e.fatal||++tries>3)throw e;await new Promise(r=>setTimeout(r,2000*tries))}}
+      if(L.stop)break;
+      const x=ttsTrim(await ttsDecode(buf));if(L.stop)break;
+      const ab=L.ctx.createBuffer(1,x.length,TTS_SR);ab.getChannelData(0).set(x);
+      const src=L.ctx.createBufferSource();src.buffer=ab;src.connect(L.ctx.destination);
+      const at=Math.max(L.t,L.ctx.currentTime+0.05);src.start(at);L.t=at+ab.duration+0.35;L.srcs.push(src);
+      src.onended=()=>{L.played++;L.srcs=L.srcs.filter(s=>s!==src);ttsPaint();if(L.played>=L.pieces.length&&TTS.live===L){ttsLiveStop(true)}};
+      ttsPaint();
+    }
+  }catch(e){L.err=e.message||T("משהו השתבש");toast(L.err,6000);try{L.lock&&L.lock.release()}catch(x){}ttsPaint()}
+}
+function ttsLivePause(){const L=TTS.live;if(!L||!L.ctx)return;if(L.paused){L.ctx.resume();L.paused=false}else{L.ctx.suspend();L.paused=true}ttsPaint()}
+function ttsLiveStop(done){const L=TTS.live;if(!L)return;L.stop=true;try{L.srcs.forEach(s=>{try{s.stop()}catch(e){}})}catch(e){}
+  try{L.ctx&&L.ctx.close()}catch(e){}try{L.lock&&L.lock.release()}catch(e){}TTS.live=null;if(done)toast("ההקראה הסתיימה");ttsPaint()}
+const TTS_SEP_G=/^\s*(?:\*{3,}|#{3,}|-{3,}|={3,})\s*$/gm;
 /* text out of a PDF (pdf.js). Some Hebrew PDFs keep each line backwards; that is noticed by the final letters
    (ם ן ץ ף ך) standing at the start of words, and those lines are turned around. A scanned PDF has no text at all. */
 async function ttsReadPdf(f){
@@ -2354,7 +2393,10 @@ function ttsAsk(){
       '<input class="txt ttsKg" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza…">'+
       '<div class="karlinks"><a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">1. הפעלת השירות</a><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">2. יצירת מפתח</a></div></div>'+
       '<div class="ttsKeyE"><p class="ttsSmall">אותו מפתח ElevenLabs של הקריוקי וההפרדה. כל אות היא קרדיט, וניקוד מכפיל את מספר האותיות.</p><input class="txt ttsKe" dir="ltr" autocomplete="off" spellcheck="false" placeholder="sk_…"></div></details>'+
+    '<button type="button" class="btn ttsLiveGo">🔊 הקרא לי עכשיו</button>'+
+    '<div class="ttsLiveBox" hidden><p class="mdp ttsLiveP noi18n" role="status"></p><div class="ttsRunBtns"><button type="button" class="btn ghost ttsLivePause">⏸ השהה</button><button type="button" class="btn danger ttsLiveStop">⏹ עצור</button></div></div>'+
     '<div class="ttsGoRow"><button type="button" class="btn ghost ttsSample">▶️ שמע דוגמה</button><button type="button" class="btn ttsGo">🎧 צור קובץ שמע</button></div>'+
+    '<label class="ttsChk ttsAutoL"><input type="checkbox" class="ttsAuto"> <span>כשמשתפים טקסט לאפליקציה – להתחיל להקריא מיד</span></label>'+
     '<div class="ttsRun" hidden><div class="bar"><i></i></div><p class="mdp ttsProg noi18n" role="status"></p><div class="ttsRunBtns"><button type="button" class="btn danger ttsStop">⏹ עצור</button><button type="button" class="btn ttsResume" hidden>▶ המשך מאיפה שנעצר</button><button type="button" class="btn ghost ttsDrop" hidden>בטל</button></div></div>'+
     '<div class="ttsRes"></div>'+
     '<p class="mdtip"><b>💡 טיפ:</b> <span>לפני ספר שלם, לחץ "שמע דוגמה" כדי לבחור קול ועוצמת מוזיקה. אפשר לסגור את החלון בזמן היצירה, והעבודה ממשיכה.</span></p>');
@@ -2433,6 +2475,17 @@ function ttsAsk(){
       paint();if(!quiet)toast(T("נטענו ")+vs.length+T(" קולות מהחשבון שלך"))}
     catch(x){if(!quiet)toast(x.message==="401"?"המפתח לא מורשה לקרוא קולות. בהרשאות המפתח סמן \"קולות: לקרוא\".":"לא הצלחתי לטעון את הקולות. בדוק את המפתח.",5000)}};
   q(".ttsVL").addEventListener("click",()=>loadEv(false));
+  const keysOk=()=>{
+    if(TTSO.eng==="phone"){if(!ttsHasPhone()){toast("קול הטלפון עובד רק באפליקציה לאנדרואיד. באתר בחר Google או ElevenLabs",5000);return false}return true}
+    if(TTSO.eng==="google"){const k=(q(".ttsKg").value||"").trim();if(k)try{localStorage.setItem("audioconv.gttsKey",k)}catch(x){}}
+    else{const k=(q(".ttsKe").value||"").trim();if(k)karSetKey(k)}
+    if(!(TTSO.eng==="google"?ttsKeyG():karGetKey())){d.querySelector(".ttsKeyD").open=true;q(TTSO.eng==="google"?".ttsKg":".ttsKe").focus();toast("צריך מפתח כדי להקריא. הדבק אותו כאן");return false}
+    return true};
+  TTS.liveGo=()=>{if(!txt.value.trim())return toast("אין טקסט להקראה. הדבק או שתף טקסט");if(!keysOk())return;ttsLiveStart(txt.value)};
+  q(".ttsLiveGo").addEventListener("click",()=>TTS.liveGo());
+  q(".ttsLivePause").addEventListener("click",ttsLivePause);
+  q(".ttsLiveStop").addEventListener("click",()=>ttsLiveStop());
+  q(".ttsAuto").checked=!!TTSO.autoRead;q(".ttsAuto").addEventListener("change",e=>{TTSO.autoRead=e.target.checked;ttsSave()});
   const start=sample=>{
     if(TTS.run)return toast("יש הקראה שרצה עכשיו");
     if(TTSO.eng==="phone"){if(!ttsHasPhone())return toast("קול הטלפון עובד רק באפליקציה לאנדרואיד. באתר בחר Google או ElevenLabs",5000)}
@@ -2456,6 +2509,9 @@ function ttsPaint(){
   const u=TTS.ui;if(!u||!u.q(".ttsTxt"))return;const q=u.q,job=TTS.run?TTS.cur:TTS.job;
   const run=q(".ttsRun"),busyNow=TTS.run;
   q(".ttsGo").disabled=busyNow;q(".ttsSample").disabled=busyNow;
+  {const L=TTS.live,b=q(".ttsLiveBox");b.hidden=!L;q(".ttsLiveGo").hidden=!!L;
+    if(L){q(".ttsLiveP").textContent=L.err?"⚠️ "+L.err:(L.paused?T("מושהה · "):T("🔊 מקריא · "))+T("קטע ")+Math.min(L.played+1,L.pieces.length)+T(" מתוך ")+L.pieces.length;
+      q(".ttsLiveP").className="mdp ttsLiveP noi18n"+(L.err?" err":"");q(".ttsLivePause").textContent=L.paused?T("▶ המשך"):T("⏸ השהה");q(".ttsLivePause").hidden=!!L.err}}
   const show=job&&(busyNow||(!job.finished&&!job.sample));run.hidden=!show;
   if(show){const p=job.total?job.done/job.total:0;q(".ttsRun .bar i").style.width=Math.round(p*100)+"%";
     const multi=job.chs.length>1,c=job.chs[Math.min(job.ci,job.chs.length-1)];
@@ -5577,7 +5633,9 @@ function ttsOpenWith(text,name){
   text=String(text||"").replace(/\r\n?/g,"\n").trim();if(!text)return;
   TTS_TEXT=text;try{localStorage.setItem("audioconv.ttsText",text.length<1.5e6?text:"")}catch(e){}
   TTSO.name=cleanName(name||text.replace(/\s+/g," ").slice(0,30)).trim();ttsSave();
-  ttsAsk();toast(T("הטקסט ששיתפת נכנס ל\"טקסט לשמע\". בחר קול ולחץ \"צור קובץ שמע\""),5000);
+  ttsAsk();
+  if(TTSO.autoRead&&TTS.liveGo){TTS.liveGo();toast(T("מקריא את הטקסט ששיתפת…"),3000)}
+  else toast(T("הטקסט ששיתפת נכנס ל\"טקסט לשמע\". לחץ \"הקרא לי עכשיו\" או \"צור קובץ שמע\""),5000);
 }
 async function receiveShared(){
   try{const tx=window.MemirApp&&MemirApp.takeSharedText?MemirApp.takeSharedText():"";if(tx&&tx.trim())ttsOpenWith(tx)}catch(e){}
