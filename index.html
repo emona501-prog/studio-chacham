@@ -730,7 +730,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.52.0 · 🔊 חדש: כפתור "הקרא" בלוח המהיר – מעתיקים הודעה מכל אפליקציה, לוחצים, והיא מוקראת · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.52.1 · 🔊 חדש: כפתור "הקרא" בלוח המהיר – מעתיקים הודעה מכל אפליקציה, לוחצים, והיא מוקראת · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2324,6 +2324,8 @@ async function ttsLiveStart(text){
         catch(e){if(e.fatal||++tries>3)throw e;await new Promise(r=>setTimeout(r,2000*tries))}}
       if(L.stop)break;
       const x=ttsTrim(await ttsDecode(buf));if(L.stop)break;
+      {let pk=0;for(let k=0;k<x.length;k+=7){const v=Math.abs(x[k]);if(v>pk)pk=v}
+        if(pk<0.01)throw Object.assign(new Error(L.eng==="phone"?"מנוע הדיבור של הטלפון החזיר קטע שקט, בלי קול. בהגדרות הטלפון ← \"המרת טקסט לדיבור\": בחר מנוע Google והורד את העברית, או נסה קול אחר ברשימה.":"הקטע חזר שקט, בלי קול. נסה קול אחר."),{fatal:true})}
       const ab=L.ctx.createBuffer(1,x.length,TTS_SR);ab.getChannelData(0).set(x);
       const src=L.ctx.createBufferSource();src.buffer=ab;src.connect(L.ctx.destination);
       const at=Math.max(L.t,L.ctx.currentTime+0.05);src.start(at);L.t=at+ab.duration+0.35;L.srcs.push(src);
@@ -2517,7 +2519,8 @@ function ttsPaint(){
   const run=q(".ttsRun"),busyNow=TTS.run;
   q(".ttsGo").disabled=busyNow;q(".ttsSample").disabled=busyNow;
   {const L=TTS.live,b=q(".ttsLiveBox");b.hidden=!L;q(".ttsLiveGo").hidden=!!L;
-    if(L){q(".ttsLiveP").textContent=L.err?"⚠️ "+L.err:(L.paused?T("מושהה · "):T("🔊 מקריא · "))+T("קטע ")+Math.min(L.played+1,L.pieces.length)+T(" מתוך ")+L.pieces.length;
+    if(L){const en={phone:T("קול הטלפון"),google:"Google",eleven:"ElevenLabs"}[L.eng]||"";
+      q(".ttsLiveP").textContent=L.err?"⚠️ "+L.err:(L.paused?T("מושהה · "):(L.srcs&&L.srcs.length?T("🔊 מקריא · "):T("⏳ מכין קול · ")))+T("קטע ")+Math.min(L.played+1,L.pieces.length)+T(" מתוך ")+L.pieces.length+" · "+en;
       q(".ttsLiveP").className="mdp ttsLiveP noi18n"+(L.err?" err":"");q(".ttsLivePause").textContent=L.paused?T("▶ המשך"):T("⏸ השהה");q(".ttsLivePause").hidden=!!L.err}}
   const show=job&&(busyNow||(!job.finished&&!job.sample));run.hidden=!show;
   if(show){const p=job.total?job.done/job.total:0;q(".ttsRun .bar i").style.width=Math.round(p*100)+"%";
