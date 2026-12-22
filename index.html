@@ -730,7 +730,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.51.0 · 🔊 חדש: מסמנים טקסט בכל אפליקציה ובוחרים "הקרא לי" – וסטודיו חכם מקריא מיד · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.52.0 · 🔊 חדש: כפתור "הקרא" בלוח המהיר – מעתיקים הודעה מכל אפליקציה, לוחצים, והיא מוקראת · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2397,6 +2397,8 @@ function ttsAsk(){
     '<div class="ttsLiveBox" hidden><p class="mdp ttsLiveP noi18n" role="status"></p><div class="ttsRunBtns"><button type="button" class="btn ghost ttsLivePause">⏸ השהה</button><button type="button" class="btn danger ttsLiveStop">⏹ עצור</button></div></div>'+
     '<div class="ttsGoRow"><button type="button" class="btn ghost ttsSample">▶️ שמע דוגמה</button><button type="button" class="btn ttsGo">🎧 צור קובץ שמע</button></div>'+
     '<label class="ttsChk ttsAutoL"><input type="checkbox" class="ttsAuto"> <span>כשמשתפים טקסט לאפליקציה – להתחיל להקריא מיד</span></label>'+
+    '<div class="ttsSec ttsTileBox" hidden><b>🔊 הקראה מכל מקום</b><p class="ttsSmall">מעתיקים הודעה בכל אפליקציה (וואטסאפ, ג\'מיני, Claude…), מושכים את המסך מלמעלה ולוחצים על הכפתור "הקרא" – והטקסט מוקרא מיד.</p>'+
+      '<button type="button" class="btn ghost ttsTileAdd">➕ הוסף את הכפתור "הקרא" ללוח המהיר</button><p class="ttsSmall ttsTileHint"></p></div>'+
     '<div class="ttsRun" hidden><div class="bar"><i></i></div><p class="mdp ttsProg noi18n" role="status"></p><div class="ttsRunBtns"><button type="button" class="btn danger ttsStop">⏹ עצור</button><button type="button" class="btn ttsResume" hidden>▶ המשך מאיפה שנעצר</button><button type="button" class="btn ghost ttsDrop" hidden>בטל</button></div></div>'+
     '<div class="ttsRes"></div>'+
     '<p class="mdtip"><b>💡 טיפ:</b> <span>לפני ספר שלם, לחץ "שמע דוגמה" כדי לבחור קול ועוצמת מוזיקה. אפשר לסגור את החלון בזמן היצירה, והעבודה ממשיכה.</span></p>');
@@ -2485,6 +2487,11 @@ function ttsAsk(){
   q(".ttsLiveGo").addEventListener("click",()=>TTS.liveGo());
   q(".ttsLivePause").addEventListener("click",ttsLivePause);
   q(".ttsLiveStop").addEventListener("click",()=>ttsLiveStop());
+  {const tb=q(".ttsTileBox");tb.hidden=!ttsHasPhone()&&!(window.MemirApp&&MemirApp.takeSharedText);
+    const hint=q(".ttsTileHint"),manual=T("אם הכפתור לא נוסף: מושכים מלמעלה פעמיים, לוחצים על העיפרון / ⋮ ← \"עריכת כפתורים\", ומוצאים את \"הקרא\" של סטודיו חכם וגוררים אותו למעלה.");
+    q(".ttsTileAdd").addEventListener("click",()=>{let ok=false;try{ok=window.MemirApp&&MemirApp.addReadTile&&MemirApp.addReadTile()}catch(e){}
+      if(!ok)hint.textContent=window.MemirApp&&MemirApp.takeSharedText&&!MemirApp.addReadTile?T("צריך לעדכן את האפליקציה כדי להוסיף את הכפתור."):manual});
+    window.__memirTileAdded=r=>{hint.textContent=r===2?T("✅ הכפתור נוסף ללוח המהיר"):r===1?T("✅ הכפתור כבר נמצא בלוח המהיר"):manual;if(r===2)toast(T("הכפתור \"הקרא\" נוסף ללוח המהיר"))}}
   q(".ttsAuto").checked=!!TTSO.autoRead;q(".ttsAuto").addEventListener("change",e=>{TTSO.autoRead=e.target.checked;ttsSave()});
   const start=sample=>{
     if(TTS.run)return toast("יש הקראה שרצה עכשיו");
@@ -5656,6 +5663,7 @@ async function receiveShared(){
 
 window.__memirOnShare=()=>{receiveShared().catch(()=>{})};
 window.__memirOnShareText=()=>{receiveShared().catch(()=>{})};
+window.__memirClipEmpty=()=>{ttsAsk();toast(T("אין טקסט מועתק. בכל אפליקציה: לחיצה ארוכה על ההודעה ← העתק, ואז לוחצים שוב על \"הקרא\""),6000)};
 /* ================= voice / music separation =================
    An AI model (UVR MDX-Net "Inst HQ 3") runs on the phone and finds the instruments in the song;
    the voice is what's left. Downloaded once (≈59MB) and kept on the phone. */

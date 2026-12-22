@@ -83,7 +83,8 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<JSONObject> shared = new ArrayList<>();
     private String sharedText = null;
-    private boolean sharedRead = false;   // chosen "🔊 הקרא לי" on marked text: read aloud at once   // text shared into the app (a WhatsApp message…), for "טקסט לשמע"
+    private boolean sharedRead = false;
+    private boolean clipPending = false;   // the "🔊 הקרא" button: the clipboard is read once the window has focus (Android allows it only then)   // chosen "🔊 הקרא לי" on marked text: read aloud at once   // text shared into the app (a WhatsApp message…), for "טקסט לשמע"
     private final Map<String, Sink> sinks = new HashMap<>();
     private int sinkSeq = 0;
 
@@ -463,6 +464,12 @@ public class MainActivity extends Activity {
         if (i == null || i.getAction() == null) return;
         final List<Uri> uris = new ArrayList<>();
         String a = i.getAction();
+        if (ReadTile.ACTION.equals(a)) {
+            i.setAction(Intent.ACTION_MAIN);
+            clipPending = true;
+            if (hasWindowFocus()) readClipNow();
+            return;
+        }
         try {
             if (Intent.ACTION_SEND.equals(a)) { Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) uris.add(u); }
             else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) { ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) uris.addAll(l); }
@@ -509,6 +516,28 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && clipPending) ui.postDelayed(this::readClipNow, 150);
+    }
+
+    private void readClipNow() {
+        if (!clipPending) return;
+        clipPending = false;
+        String t = "";
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                if (c != null) t = c.toString();
+            }
+        } catch (Exception e) { }
+        if (t.trim().isEmpty()) { js("window.__memirClipEmpty&&window.__memirClipEmpty()"); return; }
+        synchronized (shared) { sharedText = t; sharedRead = true; }
+        js("window.__memirOnShareText&&window.__memirOnShareText()");
+    }
+
     private String displayName(Uri u) {
         String n = null;
         try (Cursor c = getContentResolver().query(u, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
@@ -529,6 +558,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String takeSharedText() {
             synchronized (shared) { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+        }
+
+        /** asks Android to put the "🔊 הקרא" button in the quick settings (Android 13+ shows a yes/no window) */
+        @JavascriptInterface
+        public boolean addReadTile() {
+            if (Build.VERSION.SDK_INT < 33) return false;
+            ui.post(() -> {
+                try {
+                    android.app.StatusBarManager sb = getSystemService(android.app.StatusBarManager.class);
+                    sb.requestAddTileService(new android.content.ComponentName(MainActivity.this, ReadTile.class), "הקרא",
+                            android.graphics.drawable.Icon.createWithResource(MainActivity.this, R.drawable.ic_tile_read),
+                            getMainExecutor(), r -> js("window.__memirTileAdded&&window.__memirTileAdded(" + r + ")"));
+                } catch (Throwable e) { js("window.__memirTileAdded&&window.__memirTileAdded(-1)"); }
+            });
+            return true;
         }
 
         @JavascriptInterface

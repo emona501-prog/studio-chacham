@@ -83,6 +83,18 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- כפתור "🔊 הקרא" בלוח ההגדרות המהירות: מקריא את מה שהעתקת, מכל אפליקציה -->
+        <service
+            android:name=".ReadTile"
+            android:label="🔊 הקרא"
+            android:icon="@drawable/ic_tile_read"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
