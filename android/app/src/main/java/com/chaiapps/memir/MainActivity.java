@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPerm;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<JSONObject> shared = new ArrayList<>();
+    private String sharedText = null;   // text shared into the app (a WhatsApp message…), for "טקסט לשמע"
     private final Map<String, Sink> sinks = new HashMap<>();
     private int sinkSeq = 0;
 
@@ -466,7 +467,15 @@ public class MainActivity extends Activity {
             else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) { ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) uris.addAll(l); }
             else if (Intent.ACTION_VIEW.equals(a) && i.getData() != null) uris.add(i.getData());
         } catch (Exception e) { }
-        if (uris.isEmpty()) return;
+        if (uris.isEmpty()) {
+            CharSequence tx = Intent.ACTION_SEND.equals(a) ? i.getCharSequenceExtra(Intent.EXTRA_TEXT) : null;
+            if (tx != null && tx.toString().trim().length() > 0) {
+                i.setAction(Intent.ACTION_MAIN);
+                synchronized (shared) { sharedText = tx.toString(); }
+                js("window.__memirOnShareText&&window.__memirOnShareText()");
+            }
+            return;
+        }
         i.setAction(Intent.ACTION_MAIN);
         final String mime = i.getType();
         new Thread(() -> {
@@ -512,6 +521,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "0"; }
+        }
+
+        @JavascriptInterface
+        public String takeSharedText() {
+            synchronized (shared) { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+        }
+
+        /** what was copied last (the "📋 הדבק" button in "טקסט לשמע") */
+        @JavascriptInterface
+        public String clipText() {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null || cm.getPrimaryClip().getItemCount() == 0) return "";
+                CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                return c == null ? "" : c.toString();
+            } catch (Exception e) { return ""; }
         }
 
         @JavascriptInterface

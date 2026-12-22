@@ -558,7 +558,7 @@ body.fpon .sheet .sheetin{padding-bottom:190px}
 .minidlg .mgVolV{min-width:46px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
 .minidlg .mgPrev{margin-bottom:8px}
 .minidlg .ttsLead{font-size:15px}
-.minidlg .ttsTop{display:flex;gap:8px;margin-bottom:8px}.minidlg .ttsTop .btn{flex:1;padding:10px 6px}.minidlg .ttsTop .ttsClr{flex:0 0 auto}
+.minidlg .ttsTop{display:flex;gap:8px;margin-bottom:8px}.minidlg .ttsTop .btn{flex:1;padding:10px 6px}.minidlg .ttsTop .ttsClr,.minidlg .ttsTop .ttsPaste{flex:0 0 auto}
 .minidlg .ttsTxt{min-height:120px;resize:vertical;font-size:15px;line-height:1.5;text-align:start}
 .minidlg .ttsInfo{min-height:20px;font-size:13.5px;font-weight:700;color:var(--muted);margin:4px 0 8px;text-align:start}
 .minidlg .ttsName{display:block;text-align:start;font-size:14px;font-weight:700;margin-bottom:10px}.minidlg .ttsName span{display:block;margin-bottom:4px}
@@ -727,7 +727,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.48.2 · 📖 טקסט לשמע: אפשר לבחור גם קובץ PDF · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.49.0 · 📖 טקסט לשמע: משתפים הודעה מוואטסאפ או קובץ, והוא נכנס ישר להקראה · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2333,7 +2333,7 @@ async function ttsReadFile(f){
 function ttsAsk(){
   const d=miniDlg('<h3 class="mdt">טקסט לשמע</h3>'+
     '<p class="mdp ttsLead">מדביקים טקסט או בוחרים קובץ, ויוצא קובץ MP3 של הקראה. אפשר גם להוסיף מוזיקת ליווי.</p>'+
-    '<div class="ttsTop"><button type="button" class="btn ghost ttsFile">📂 בחר קובץ טקסט</button><button type="button" class="btn ghost ttsClr">ניקוי</button></div>'+
+    '<div class="ttsTop"><button type="button" class="btn ghost ttsFile">📂 בחר קובץ טקסט</button><button type="button" class="btn ghost ttsPaste">📋 הדבק</button><button type="button" class="btn ghost ttsClr">ניקוי</button></div>'+
     '<input type="file" class="ttsIn" accept=".txt,.docx,.pdf,.htm,.html,.md,text/plain,application/pdf" hidden>'+
     '<textarea class="txt ttsTxt" rows="7" placeholder="הדבק כאן את הטקסט…"></textarea><div class="ttsInfo noi18n" role="status"></div>'+
     '<label class="ttsName"><span>שם הקובץ</span><input class="txt ttsNm" autocomplete="off" placeholder="הקראה"></label>'+
@@ -2406,6 +2406,12 @@ function ttsAsk(){
   let tSave=0;txt.addEventListener("input",()=>{TTS_TEXT=txt.value;clearTimeout(tSave);tSave=setTimeout(()=>{try{localStorage.setItem("audioconv.ttsText",TTS_TEXT.length<1.5e6?TTS_TEXT:"")}catch(e){}info()},500)});
   q(".ttsClr").addEventListener("click",()=>{txt.value="";TTS_TEXT="";try{localStorage.removeItem("audioconv.ttsText")}catch(e){}info()});
   q(".ttsFile").addEventListener("click",()=>q(".ttsIn").click());
+  q(".ttsPaste").addEventListener("click",async()=>{let t="";
+    try{t=window.MemirApp&&MemirApp.clipText?MemirApp.clipText():await navigator.clipboard.readText()}catch(e){}
+    if(!t||!t.trim())return toast(T("אין טקסט מועתק. העתק קודם הודעה או קטע (לחיצה ארוכה ← העתק), ואז לחץ כאן"),5000);
+    txt.value=txt.value.trim()?txt.value.trimEnd()+"\n\n"+t.trim():t.trim();txt.dispatchEvent(new Event("input"));
+    if(!q(".ttsNm").value.trim()){const nm=cleanName(t.replace(/\s+/g," ").slice(0,30)).trim();q(".ttsNm").value=nm;TTSO.name=nm;ttsSave()}
+    toast(T("הטקסט הודבק"))});
   q(".ttsIn").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     try{const r=await ttsReadFile(f);txt.value=r.text.trim();TTS_TEXT=txt.value;try{localStorage.setItem("audioconv.ttsText",TTS_TEXT.length<1.5e6?TTS_TEXT:"")}catch(x){}
       if(!q(".ttsNm").value.trim()){q(".ttsNm").value=r.name;TTSO.name=r.name;ttsSave()}info()}
@@ -5565,7 +5571,16 @@ $("#projAskYes").addEventListener("click",async()=>{const del=PSEL.list.filter(r
   paintProjBar();
   try{await receiveShared()}catch(e){}
 })();
+/* text shared into the app (a WhatsApp message, a page) and text files (txt, PDF, Word) go to "טקסט לשמע" */
+const ttsIsTextFile=f=>/\.(txt|pdf|docx|md)$/i.test(f.name)||/^(text\/plain|application\/pdf|application\/vnd\.openxmlformats-officedocument\.wordprocessingml)/.test(f.type||"");
+function ttsOpenWith(text,name){
+  text=String(text||"").replace(/\r\n?/g,"\n").trim();if(!text)return;
+  TTS_TEXT=text;try{localStorage.setItem("audioconv.ttsText",text.length<1.5e6?text:"")}catch(e){}
+  TTSO.name=cleanName(name||text.replace(/\s+/g," ").slice(0,30)).trim();ttsSave();
+  ttsAsk();toast(T("הטקסט ששיתפת נכנס ל\"טקסט לשמע\". בחר קול ולחץ \"צור קובץ שמע\""),5000);
+}
 async function receiveShared(){
+  try{const tx=window.MemirApp&&MemirApp.takeSharedText?MemirApp.takeSharedText():"";if(tx&&tx.trim())ttsOpenWith(tx)}catch(e){}
   if(window.__appShared)try{await window.__appShared()}catch(e){}
   if(!("caches"in window)||!/^https?:$/.test(location.protocol))return;
   const c=await caches.open("memir-share"),ks=await c.keys();
@@ -5574,12 +5589,15 @@ async function receiveShared(){
   const files=[];
   for(const k of ks){const r=await c.match(k);if(r){const b=await r.blob();files.push(new File([b],decodeURIComponent(r.headers.get("x-name")||"shared"),{type:b.type}))}await c.delete(k)}
   if(!files.length)return;
+  {const tf=files.filter(ttsIsTextFile);if(tf.length){try{const r=await ttsReadFile(tf[0]);ttsOpenWith(r.text,r.name)}catch(e){toast(T("לא הצלחתי לקרוא את הקובץ ששיתפת"),4000)}
+    files.splice(0,files.length,...files.filter(f=>!ttsIsTextFile(f)));if(!files.length)return}}
   const n0=items.length;addFiles(files);const nw=items.slice(n0);
   toast(files.length===1?T("התקבל קובץ ששיתפת. ממיר אותו…"):T("התקבלו הקבצים ששיתפת. ממיר אותם…"),4000);
   setTimeout(()=>{const el=document.getElementById("it"+nw[0].id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});if(!busy)runQueue(nw)},700);
 }
 
 window.__memirOnShare=()=>{receiveShared().catch(()=>{})};
+window.__memirOnShareText=()=>{receiveShared().catch(()=>{})};
 /* ================= voice / music separation =================
    An AI model (UVR MDX-Net "Inst HQ 3") runs on the phone and finds the instruments in the song;
    the voice is what's left. Downloaded once (≈59MB) and kept on the phone. */
