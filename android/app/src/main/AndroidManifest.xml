@@ -70,6 +70,19 @@
             </intent-filter>
         </activity>
 
+        <!-- בכל אפליקציה: מסמנים טקסט ← בתפריט שקופץ "🔊 הקרא לי" ← סטודיו חכם מקריא מיד -->
+        <activity-alias
+            android:name=".ReadAloud"
+            android:targetActivity=".MainActivity"
+            android:label="🔊 הקרא לי"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

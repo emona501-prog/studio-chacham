@@ -82,7 +82,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPerm;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<JSONObject> shared = new ArrayList<>();
-    private String sharedText = null;   // text shared into the app (a WhatsApp message…), for "טקסט לשמע"
+    private String sharedText = null;
+    private boolean sharedRead = false;   // chosen "🔊 הקרא לי" on marked text: read aloud at once   // text shared into the app (a WhatsApp message…), for "טקסט לשמע"
     private final Map<String, Sink> sinks = new HashMap<>();
     private int sinkSeq = 0;
 
@@ -468,10 +469,12 @@ public class MainActivity extends Activity {
             else if (Intent.ACTION_VIEW.equals(a) && i.getData() != null) uris.add(i.getData());
         } catch (Exception e) { }
         if (uris.isEmpty()) {
-            CharSequence tx = Intent.ACTION_SEND.equals(a) ? i.getCharSequenceExtra(Intent.EXTRA_TEXT) : null;
+            boolean read = Intent.ACTION_PROCESS_TEXT.equals(a);
+            CharSequence tx = Intent.ACTION_SEND.equals(a) ? i.getCharSequenceExtra(Intent.EXTRA_TEXT)
+                    : read ? i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) : null;
             if (tx != null && tx.toString().trim().length() > 0) {
                 i.setAction(Intent.ACTION_MAIN);
-                synchronized (shared) { sharedText = tx.toString(); }
+                synchronized (shared) { sharedText = tx.toString(); sharedRead = read; }
                 js("window.__memirOnShareText&&window.__memirOnShareText()");
             }
             return;
@@ -526,6 +529,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String takeSharedText() {
             synchronized (shared) { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+        }
+
+        @JavascriptInterface
+        public boolean takeSharedRead() {
+            synchronized (shared) { boolean r = sharedRead; sharedRead = false; return r; }
         }
 
         /** what was copied last (the "📋 הדבק" button in "טקסט לשמע") */

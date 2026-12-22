@@ -730,7 +730,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.50.0 · 🔊 טקסט לשמע: "הקרא לי עכשיו" – מקריא מיד בלי ליצור קובץ, גם הודעות ששיתפת מוואטסאפ · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.51.0 · 🔊 חדש: מסמנים טקסט בכל אפליקציה ובוחרים "הקרא לי" – וסטודיו חכם מקריא מיד · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -5629,16 +5629,16 @@ $("#projAskYes").addEventListener("click",async()=>{const del=PSEL.list.filter(r
 })();
 /* text shared into the app (a WhatsApp message, a page) and text files (txt, PDF, Word) go to "טקסט לשמע" */
 const ttsIsTextFile=f=>/\.(txt|pdf|docx|md)$/i.test(f.name)||/^(text\/plain|application\/pdf|application\/vnd\.openxmlformats-officedocument\.wordprocessingml)/.test(f.type||"");
-function ttsOpenWith(text,name){
+function ttsOpenWith(text,name,read){
   text=String(text||"").replace(/\r\n?/g,"\n").trim();if(!text)return;
   TTS_TEXT=text;try{localStorage.setItem("audioconv.ttsText",text.length<1.5e6?text:"")}catch(e){}
   TTSO.name=cleanName(name||text.replace(/\s+/g," ").slice(0,30)).trim();ttsSave();
   ttsAsk();
-  if(TTSO.autoRead&&TTS.liveGo){TTS.liveGo();toast(T("מקריא את הטקסט ששיתפת…"),3000)}
+  if((read||TTSO.autoRead)&&TTS.liveGo){TTS.liveGo();toast(T("מקריא את הטקסט ששיתפת…"),3000)}
   else toast(T("הטקסט ששיתפת נכנס ל\"טקסט לשמע\". לחץ \"הקרא לי עכשיו\" או \"צור קובץ שמע\""),5000);
 }
 async function receiveShared(){
-  try{const tx=window.MemirApp&&MemirApp.takeSharedText?MemirApp.takeSharedText():"";if(tx&&tx.trim())ttsOpenWith(tx)}catch(e){}
+  try{const tx=window.MemirApp&&MemirApp.takeSharedText?MemirApp.takeSharedText():"";const rd=!!(window.MemirApp&&MemirApp.takeSharedRead&&MemirApp.takeSharedRead());if(tx&&tx.trim())ttsOpenWith(tx,null,rd)}catch(e){}
   if(window.__appShared)try{await window.__appShared()}catch(e){}
   if(!("caches"in window)||!/^https?:$/.test(location.protocol))return;
   const c=await caches.open("memir-share"),ks=await c.keys();
