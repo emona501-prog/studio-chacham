@@ -49,6 +49,18 @@ public class ReadBubble extends AccessibilityService {
             if (sel != null && sel.trim().length() >= 2) show(sel.trim());
             return;
         }
+        // a tap on a "copy" button or menu item (WhatsApp ⋮ ← העתקה, the copy icon in Gemini / Claude, Chrome's menu…)
+        if (t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            StringBuilder sb = new StringBuilder();
+            List<CharSequence> l = e.getText();
+            if (l != null) for (CharSequence c : l) if (c != null) sb.append(c).append(' ');
+            if (e.getContentDescription() != null) sb.append(e.getContentDescription()).append(' ');
+            try { AccessibilityNodeInfo n = e.getSource(); if (n != null) { if (n.getContentDescription() != null) sb.append(n.getContentDescription()).append(' '); if (n.getText() != null && n.getText().length() < 40) sb.append(n.getText()); } } catch (Exception ex) { }
+            String s = sb.toString().trim().toLowerCase(Locale.ROOT);
+            if (s.length() > 0 && s.length() < 60 && (s.startsWith("העתק") || s.contains("העתקה") || s.equals("copy") || s.startsWith("copy ") || s.contains("copy text") || s.contains("העתק טקסט") || s.contains("העתקת")))
+                ui.postDelayed(() -> show(null), 250);   // a moment, so the copy is finished
+            return;
+        }
         // a "copied" message (WhatsApp, Gemini, the system clipboard popup…)
         if (t == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             StringBuilder sb = new StringBuilder();
