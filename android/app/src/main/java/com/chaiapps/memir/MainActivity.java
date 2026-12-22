@@ -464,6 +464,15 @@ public class MainActivity extends Activity {
         if (i == null || i.getAction() == null) return;
         final List<Uri> uris = new ArrayList<>();
         String a = i.getAction();
+        if (ReadBubble.ACTION_TEXT.equals(a)) {   // marked text, from the floating circle
+            String tx = i.getStringExtra(Intent.EXTRA_TEXT);
+            i.setAction(Intent.ACTION_MAIN);
+            if (tx != null && !tx.trim().isEmpty()) {
+                synchronized (shared) { sharedText = tx; sharedRead = true; }
+                js("window.__memirOnShareText&&window.__memirOnShareText()");
+            }
+            return;
+        }
         if (ReadTile.ACTION.equals(a)) {
             i.setAction(Intent.ACTION_MAIN);
             clipPending = true;
@@ -558,6 +567,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String takeSharedText() {
             synchronized (shared) { String t = sharedText; sharedText = null; return t == null ? "" : t; }
+        }
+
+        /** is the floating circle (accessibility service) turned on? */
+        @JavascriptInterface
+        public boolean bubbleOn() {
+            try {
+                String on = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                return on != null && on.contains(getPackageName() + "/") && on.contains("ReadBubble");
+            } catch (Exception e) { return false; }
+        }
+
+        /** where to turn it on: the accessibility settings, or the app's own page (for "allow restricted settings") */
+        @JavascriptInterface
+        public void bubbleSettings(boolean appPage) {
+            ui.post(() -> {
+                try {
+                    Intent i = appPage ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))
+                            : new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) { }
+            });
         }
 
         /** asks Android to put the "🔊 הקרא" button in the quick settings (Android 13+ shows a yes/no window) */

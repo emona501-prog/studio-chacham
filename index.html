@@ -574,6 +574,7 @@ body.fpon .sheet .sheetin{padding-bottom:190px}
 .minidlg .ttsKeyD summary{margin-bottom:0}.minidlg .ttsKeyD[open] summary{margin-bottom:8px}
 .minidlg .ttsLiveGo{width:100%;margin:12px 0 0;padding:14px 8px;font-size:17px}.minidlg .ttsLiveGo[hidden],.minidlg .ttsLiveBox[hidden]{display:none}
 .minidlg .ttsLiveBox{border:1px solid var(--line);border-radius:16px;padding:10px;margin-top:12px;background:var(--bg)}.minidlg .ttsLiveP{font-size:15px;font-weight:700;margin:0 0 8px}.minidlg .ttsLiveP.err{color:var(--err)}
+.minidlg .ttsBub{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.minidlg .ttsBub[hidden],.minidlg .ttsBubHelp[hidden]{display:none}.minidlg .ttsBubT{display:block;font-size:15px}.minidlg .ttsBubOn{width:100%;margin-top:4px}.minidlg .ttsBubHelp summary{font-size:14px;font-weight:700;margin-top:8px;cursor:pointer}.minidlg .ttsBubHelp ol{padding-inline-start:20px}.minidlg .ttsBubHelp li{margin:5px 0}.minidlg .ttsBubApp{padding:4px 8px;font-size:13px}
 .minidlg .ttsAutoL{margin-top:10px;font-size:13.5px}
 .minidlg .ttsGoRow{display:flex;gap:8px;margin:12px 0 4px}.minidlg .ttsGoRow .btn{flex:1;padding:12px 6px}.minidlg .ttsGoRow .ttsSample{flex:0 0 38%;white-space:nowrap;font-size:15px}
 .minidlg .ttsRun[hidden]{display:none}.minidlg .ttsProg{font-size:14px;margin-top:8px}.minidlg .ttsProg.err{color:var(--err);font-weight:700}
@@ -730,7 +731,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.52.1 · 🔊 חדש: כפתור "הקרא" בלוח המהיר – מעתיקים הודעה מכל אפליקציה, לוחצים, והיא מוקראת · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.53.0 · 🔵 חדש: עיגול הקראה צף – מסמנים או מעתיקים טקסט בכל אפליקציה, לוחצים על העיגול, והוא מוקרא · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2400,7 +2401,11 @@ function ttsAsk(){
     '<div class="ttsGoRow"><button type="button" class="btn ghost ttsSample">▶️ שמע דוגמה</button><button type="button" class="btn ttsGo">🎧 צור קובץ שמע</button></div>'+
     '<label class="ttsChk ttsAutoL"><input type="checkbox" class="ttsAuto"> <span>כשמשתפים טקסט לאפליקציה – להתחיל להקריא מיד</span></label>'+
     '<div class="ttsSec ttsTileBox" hidden><b>🔊 הקראה מכל מקום</b><p class="ttsSmall">מעתיקים הודעה בכל אפליקציה (וואטסאפ, ג\'מיני, Claude…), מושכים את המסך מלמעלה ולוחצים על הכפתור "הקרא" – והטקסט מוקרא מיד.</p>'+
-      '<button type="button" class="btn ghost ttsTileAdd">➕ הוסף את הכפתור "הקרא" ללוח המהיר</button><p class="ttsSmall ttsTileHint"></p></div>'+
+      '<button type="button" class="btn ghost ttsTileAdd">➕ הוסף את הכפתור "הקרא" ללוח המהיר</button><p class="ttsSmall ttsTileHint"></p>'+
+      '<div class="ttsBub" hidden><b class="ttsBubT">🔵 עיגול הקראה צף</b><p class="ttsSmall">מסמנים או מעתיקים טקסט בכל אפליקציה – וקופץ בצד המסך עיגול "🔊" לכמה שניות. לוחצים עליו, והטקסט מוקרא מיד (עם הניקוד האוטומטי, אם הוא מסומן למעלה). אפשר לגרור את העיגול למעלה ולמטה.</p>'+
+      '<p class="ttsSmall ttsBubSt noi18n"></p><button type="button" class="btn ghost ttsBubOn">הפעל את העיגול הצף</button>'+
+      '<details class="ttsBubHelp"><summary>איך מפעילים? (פעם אחת)</summary><ol class="ttsSmall"><li>לוחצים "הפעל את העיגול הצף". נפתחות הגדרות הנגישות.</li><li>בוחרים "אפליקציות מותקנות" ← "סטודיו חכם – עיגול הקראה" ← מדליקים ומאשרים.</li><li>אם המתג אפור ולא נלחץ: לוחצים כאן <button type="button" class="nb ttsBubApp">פתח את הגדרות האפליקציה</button> ← ⋮ למעלה ← "אפשר הגדרות מוגבלות" ← מאשרים, וחוזרים לשלב 1.</li></ol></details></div>'+
+    '</div>'+
     '<div class="ttsRun" hidden><div class="bar"><i></i></div><p class="mdp ttsProg noi18n" role="status"></p><div class="ttsRunBtns"><button type="button" class="btn danger ttsStop">⏹ עצור</button><button type="button" class="btn ttsResume" hidden>▶ המשך מאיפה שנעצר</button><button type="button" class="btn ghost ttsDrop" hidden>בטל</button></div></div>'+
     '<div class="ttsRes"></div>'+
     '<p class="mdtip"><b>💡 טיפ:</b> <span>לפני ספר שלם, לחץ "שמע דוגמה" כדי לבחור קול ועוצמת מוזיקה. אפשר לסגור את החלון בזמן היצירה, והעבודה ממשיכה.</span></p>');
@@ -2494,6 +2499,11 @@ function ttsAsk(){
     q(".ttsTileAdd").addEventListener("click",()=>{let ok=false;try{ok=window.MemirApp&&MemirApp.addReadTile&&MemirApp.addReadTile()}catch(e){}
       if(!ok)hint.textContent=window.MemirApp&&MemirApp.takeSharedText&&!MemirApp.addReadTile?T("צריך לעדכן את האפליקציה כדי להוסיף את הכפתור."):manual});
     window.__memirTileAdded=r=>{hint.textContent=r===2?T("✅ הכפתור נוסף ללוח המהיר"):r===1?T("✅ הכפתור כבר נמצא בלוח המהיר"):manual;if(r===2)toast(T("הכפתור \"הקרא\" נוסף ללוח המהיר"))}}
+  {const bx=q(".ttsBub"),has=!!(window.MemirApp&&MemirApp.bubbleOn);bx.hidden=!has;
+    const st=()=>{if(!has||!q(".ttsBub"))return;const on=MemirApp.bubbleOn();q(".ttsBubSt").textContent=on?T("✅ העיגול הצף פעיל. סמן או העתק טקסט באפליקציה אחרת כדי לנסות."):T("העיגול הצף כבוי.");
+      q(".ttsBubOn").textContent=on?T("הגדרות העיגול (לכיבוי)"):T("הפעל את העיגול הצף");q(".ttsBubHelp").hidden=on};
+    if(has){st();q(".ttsBubOn").addEventListener("click",()=>MemirApp.bubbleSettings(false));q(".ttsBubApp").addEventListener("click",()=>MemirApp.bubbleSettings(true));
+      const vis=()=>{if(document.visibilityState==="visible")setTimeout(st,300)};document.addEventListener("visibilitychange",vis)}}
   q(".ttsAuto").checked=!!TTSO.autoRead;q(".ttsAuto").addEventListener("change",e=>{TTSO.autoRead=e.target.checked;ttsSave()});
   const start=sample=>{
     if(TTS.run)return toast("יש הקראה שרצה עכשיו");

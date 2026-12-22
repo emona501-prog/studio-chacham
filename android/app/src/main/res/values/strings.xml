@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">סטודיו חכם</string>
+    <string name="bubble_desc">מקפיץ עיגול קטן "🔊" כשמסמנים או מעתיקים טקסט בכל אפליקציה. לחיצה עליו – וסטודיו חכם מקריא את הטקסט. השירות לא שומר ולא שולח שום דבר.</string>
 </resources>
