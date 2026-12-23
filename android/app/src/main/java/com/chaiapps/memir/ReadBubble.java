@@ -75,6 +75,7 @@ public class ReadBubble extends AccessibilityService {
     }
 
     private void show(String sel) {
+        if (!getSharedPreferences("bubble", MODE_PRIVATE).getBoolean("on", true)) return;   // switched off in the app
         ui.post(() -> {
             picked = sel;
             try {

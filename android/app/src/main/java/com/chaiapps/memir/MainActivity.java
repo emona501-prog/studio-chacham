@@ -569,6 +569,13 @@ public class MainActivity extends Activity {
             synchronized (shared) { String t = sharedText; sharedText = null; return t == null ? "" : t; }
         }
 
+        /** the app's own on/off switch for the floating circle (the accessibility permission stays as it is) */
+        @JavascriptInterface
+        public boolean bubbleWanted() { return getSharedPreferences("bubble", MODE_PRIVATE).getBoolean("on", true); }
+
+        @JavascriptInterface
+        public void setBubbleWanted(boolean on) { getSharedPreferences("bubble", MODE_PRIVATE).edit().putBoolean("on", on).apply(); }
+
         /** is the floating circle (accessibility service) turned on? */
         @JavascriptInterface
         public boolean bubbleOn() {
