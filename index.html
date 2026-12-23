@@ -731,7 +731,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.53.2 · 🔵 חדש: עיגול הקראה צף – מסמנים או מעתיקים טקסט בכל אפליקציה, לוחצים על העיגול, והוא מוקרא · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.53.3 · 🔵 חדש: עיגול הקראה צף – מסמנים או מעתיקים טקסט בכל אפליקציה, לוחצים על העיגול, והוא מוקרא · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -2346,9 +2346,40 @@ async function ttsReadPdf(f){
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,pages=[];
   for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),c=await pg.getTextContent();
-    let t="";for(const it of c.items){if(it.str)t+=it.str;if(it.hasEOL)t+="\n";else if(it.str&&!/\s$/.test(it.str))t+=" "}
+    let t="";/* The pieces are put back in reading order by their place on the page: lines from top to bottom, and in a
+       Hebrew line from right to left. Vowelized Hebrew often comes letter by letter in drawing order (left to right),
+       which read it backwards and split the words. A space goes in only where the page has a real gap. */
+    const isMark=x=>/^[\u0591-\u05C7]+$/.test(x);
+    const its=c.items.map(it=>({s:it.str||"",x:it.transform[4],y:it.transform[5],w:it.width||0,h:Math.max(1,Math.abs(it.transform[3])||it.height||10)})).filter(i=>i.s.length&&(i.s.trim()||i.w>0.5));   // a space with no width is not a real space
+    const byY=its.slice().sort((a,b)=>b.y-a.y);
+    const lines=[];for(const it of byY){const L=lines.find(l=>Math.abs(l.y-it.y)<Math.max(l.h,it.h)*0.5);if(L){L.a.push(it);if(!isMark(it.s))L.h=Math.max(L.h,it.h)}else lines.push({y:it.y,h:it.h,a:[it]})}
+    lines.sort((a,b)=>b.y-a.y);
+    const mir={"(":")",")":"(","[":"]","]":"[","{":"}","}":"{","<":">",">":"<"};
+    for(const L of lines){
+      const all=L.a.map(i=>i.s).join(""),he=(all.match(/[\u05D0-\u05EA]/g)||[]).length,la=(all.match(/[A-Za-z]/g)||[]).length,rtl=he>=la;
+      const base=L.a.filter(i=>!isMark(i.s)).map(i=>({...i,m:""})),marks=L.a.filter(i=>isMark(i.s));
+      // each vowel sign belongs to the letter it is drawn on
+      for(const m of marks){let best=null,bd=1e9;for(const b of base){if(!b.s.trim()||!/[\u05D0-\u05EA]/.test(b.s))continue;
+          const d=m.x<b.x-0.6?b.x-m.x:m.x>b.x+b.w+0.6?m.x-(b.x+b.w):0;if(d<bd||(d===bd&&best&&Math.abs(m.x-(b.x+b.w/2))<Math.abs(m.x-(best.x+best.w/2)))){bd=d;best=b}}
+        if(best&&bd<L.h*0.5)best.m+=m.s}
+      const cx=i=>i.x+i.w/2;base.sort(rtl?(p,q)=>cx(q)-cx(p):(p,q)=>cx(p)-cx(q));
+      const hasSp=base.some(b=>!b.s.trim());   // when the page has its own spaces, only those count
+      let line="",prev=null;
+      for(const b of base){
+        if(!b.s.trim()){if(line&&!/ $/.test(line))line+=" ";continue}
+        let st=b.s;if(rtl&&st.length===1&&mir[st])st=mir[st];
+        st=st.replace(/^([\u0591-\u05C7]+)([\u05D0-\u05EA])/,"$2$1")+b.m;   // a sign written before its letter goes after it
+        if(prev&&!/ $/.test(line)){const gap=rtl?prev.x-(b.x+b.w):b.x-(prev.x+prev.w);if(gap>L.h*(hasSp?1:0.2))line+=" "}
+        line+=st;prev=b}
+      t+=line.replace(/\s+/g," ").trim()+"\n";
+    }
+    t=t.replace(/ +([\u0591-\u05C7])/g,"$1");
     pages.push(t.replace(/ +\n/g,"\n").replace(/[ \t]+/g," "))}
   let text=pages.join("\n\n");
+  /* vowels that the PDF keeps in a mixed-up order (a word that starts with a vowel sign) would be read wrong:
+     then the vowels are taken out, and Dicta puts them back correctly before reading */
+  {const words=text.match(/\S+/g)||[],bad=words.filter(w=>/^[\u0591-\u05C7]/.test(w)||/[\u05B0-\u05BC\u05C1\u05C2\u05C7]{4,}/.test(w)).length,heb=words.filter(w=>/[\u05B0-\u05BC]/.test(w)).length;
+    if(heb&&bad>heb*0.03)text=text.replace(/[\u0591-\u05C7]/g,"")}
   const w=text.match(/[\u05D0-\u05EA]{2,}/g)||[];let st=0,en=0;for(const x of w){if(/^[ךםןףץ]/.test(x))st++;if(/[ךםןףץ]$/.test(x))en++}
   if(st>en*1.5&&st>5){const rev=l=>[...l].reverse().join("").replace(/[()[\]{}<>]/g,c=>({"(":")",")":"(","[":"]","]":"[","{":"}","}":"{","<":">",">":"<"})[c]).replace(/\d+(?:[.,]\d+)*/g,d=>[...d].reverse().join(""));
     text=text.split("\n").map(rev).join("\n")}
