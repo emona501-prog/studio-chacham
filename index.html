@@ -749,7 +749,7 @@ h1{background:linear-gradient(120deg,var(--a-lo),#D9559E 85%);-webkit-background
   <div class="langbar noi18n"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Language / שפה / Langue"><option value="he">עברית</option><option value="en">English</option><option value="fr">Français</option></select></div>
   <h1>סטודיו חכם</h1>
   <div class="projbar"><button class="btn ghost" id="projBtn" type="button">📁 פרויקטים</button><button class="btn ghost" id="clearAll" type="button">🧹 נקה הכול</button><span id="projName"></span></div>
-  <div class="ver">גרסה 1.54.0 · ✨ חדש: מאסטרינג חכם – בודק את השיר, אומר מה חסר בו ומשפר בלחיצה אחת, עם השוואה בין לפני לאחרי · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 1.54.1 · ✨ חדש: מאסטרינג חכם – בודק את השיר, אומר מה חסר בו ומשפר בלחיצה אחת, עם השוואה בין לפני לאחרי · חי אפליקציות 💜</div>
   <p class="lede">סרטון או קובץ שמע נכנס, MP3 או WAV יוצא. הכול קורה בתוך המכשיר, שום קובץ לא נשלח לשרת.</p>
   <details class="karguide tipbox"><summary>💡 איך מתחילים? 5 צעדים פשוטים <span class="kgq">!</span></summary><ol>
     <li><b>בוחרים קובץ.</b> לוחצים על "בחר סרטונים או קבצי שמע". אפשר כמה ביחד: שירים, סרטונים, הקלטות מוואטסאפ.</li>
@@ -4778,6 +4778,8 @@ async function makeVideo(opt){
     }
     while(wrote<want){const n=Math.min(4096,want-wrote);emit(Array.from({length:nch},()=>new Float32Array(n)));wrote+=n}
   }
+  // אם השמע יצא קצר מהסרטון (למשל סרטון בלי פס קול, או שמע שלא נקרא) – משלימים בשקט, כדי שהתמונה לא תיחתך
+  if(!opt.tail&&aDur>0){const want=Math.round(aDur*acfg.sampleRate);while(aTs<want-acfg.sampleRate*0.05){const n=Math.min(4096,want-aTs);emit(Array.from({length:nch},()=>new Float32Array(n)));if(aenc.encodeQueueSize>8)await vwait()}}
   await aenc.flush();aenc.close();if(aerr)throw aerr;
   const audioEnd=aTs/acfg.sampleRate,endUs=Math.round(audioEnd*1e6);
 
@@ -4787,9 +4789,13 @@ async function makeVideo(opt){
       video:{codec:vcfg.codec.startsWith("avc")?"avc":"vp9",width:W,height:H},audio:{codec:acfg.codec==="opus"?"opus":"aac",numberOfChannels:nch,sampleRate:acfg.sampleRate}});
   else muxer=new WebMMuxer.Muxer({target:new WebMMuxer.StreamTarget({onData:(d,p)=>wr.onData(d,p)}),
       video:{codec:vcfg.codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H},audio:{codec:"A_OPUS",numberOfChannels:nch,sampleRate:acfg.sampleRate}});
-  let ai=0,firstA=true,firstV=true,vmeta=null;
+  let ai=0,firstA=true,gaveV=false,vmeta=null;const pendV=[];
   const audioUpTo=us=>{while(ai<achunks.length&&achunks[ai].timestamp<=us){muxer.addAudioChunk(achunks[ai],firstA?ameta:undefined);firstA=false;achunks[ai]=null;ai++}};
-  const putV=(c,m,ts)=>{if(ts>=endUs)return false;audioUpTo(ts);muxer.addVideoChunk(c,firstV?(m||vmeta):undefined,ts);firstV=false;return true};
+  const addV=(c,meta,ts)=>{if(c.duration==null&&muxer.addVideoChunkRaw){const d=new Uint8Array(c.byteLength);c.copyTo(d);muxer.addVideoChunkRaw(d,c.type,ts,Math.round(1e6/30),meta)}else muxer.addVideoChunk(c,meta,ts)};
+  // הגדרות הווידאו (decoderConfig) חייבות להגיע לאורז. יש טלפונים שמחזירים אותן רק אחרי כמה חלקים – מחכים להן ולא מאבדים אותן
+  const putV=(c,m,ts)=>{if(ts>=endUs)return false;const meta=(m&&m.decoderConfig)?m:vmeta;
+    if(!gaveV){if(!meta){pendV.push([c,ts]);return true}for(const[pc,pt]of pendV){audioUpTo(pt);addV(pc,gaveV?undefined:meta,pt);gaveV=true}pendV.length=0}
+    audioUpTo(ts);addV(c,gaveV?undefined:meta,ts);gaveV=true;return true};
 
   // 3. video
   const canvas=new OffscreenCanvas(W,H),g=canvas.getContext("2d"),tiny=new OffscreenCanvas(160,Math.max(16,Math.round(160*H/W)));
@@ -4845,7 +4851,7 @@ async function makeVideo(opt){
         const fw=frame.displayWidth||frame.videoWidth,fh=frame.displayHeight||frame.videoHeight,z=1+pulse(T);
         g.save();if(z!==1){g.translate(W/2,H/2);g.scale(z,z);g.translate(-W/2,-H/2)}
         drawFit(g,frame,fw,fh,W,H,fit,bg.rot,tiny);g.restore();
-        const vf=new VideoFrame(canvas,{timestamp:Math.round(T*1e6)});
+        const vf=new VideoFrame(canvas,{timestamp:Math.round(T*1e6),duration:Math.round(1e6/(opt.maxFps||30))});
         venc.encode(vf,{keyFrame:n%60===0});vf.close();n++;if(off===0)lastT=t;
         if(n%10===0)onProgress(V0+(V1-V0)*(direct?1:0.5)*Math.min(1,T/(bt?audioEnd:limit)),"מכין את הסרטון… "+Math.round(Math.min(1,T/(bt?audioEnd:limit))*100)+"%");
       },encRoom);
@@ -4858,6 +4864,7 @@ async function makeVideo(opt){
     if(!direct)await loopOut(period);
   }
   venc.close();if(verr)throw verr;
+  if(!gaveV)throw new Error(pendV.length?"מקודד הווידאו של הטלפון לא החזיר את ההגדרות שלו. נסה שוב, ואם זה חוזר – נסה גודל אחר":"לא נוצרו תמונות וידאו מהקובץ. נסה שוב או בחר קובץ אחר");
   audioUpTo(Infinity);
   onProgress(0.98,"אורז את הקובץ…");await vwait();
   muxer.finalize();
@@ -8457,7 +8464,7 @@ if("serviceWorker"in navigator&&!window.__MEMIR_APP&&/^https?:$/.test(location.p
     if(navigator.serviceWorker.controller)go();else navigator.serviceWorker.addEventListener("controllerchange",go,{once:true});
   }).catch(()=>{});
 }
-window.__dbg={mstAnalyze,mstPlan,mstRender,mstOpen,mstWords,mstClicks,MST,openSource,measureLoudness,makeMeter,makeVideo,openMp4Video,detectBeats,get items(){return items}};   // for testing
+window.__dbg={mstAnalyze,mstPlan,mstRender,mstOpen,mstWords,mstClicks,MST,openSource,measureLoudness,makeMeter,makeVideo,openMp4Video,detectBeats,cmpInspect,cmpPlan,compressVideo,CMP,get items(){return items}};   // for testing
 })();
 </script>
 </body>
